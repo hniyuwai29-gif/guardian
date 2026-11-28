@@ -299,6 +299,34 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      match /alerts/{alertId} {
+        function activePair() {
+          return familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        function validAlert() {
+          let alert = request.resource.data;
+          return alert.timestamp is timestamp
+            && (
+              (alert.type == "low_battery"
+                && alert.keys().hasOnly(["type", "timestamp", "batteryPercent"])
+                && alert.batteryPercent is int
+                && alert.batteryPercent >= 0
+                && alert.batteryPercent < 20)
+              || (alert.type in ["app_installed", "app_removed"]
+                && alert.keys().hasOnly(["type", "timestamp", "appName"])
+                && alert.appName is string
+                && alert.appName.size() > 0
+                && alert.appName.size() <= 256)
+            );
+        }
+
+        allow read: if activePair() && isParent(familyId);
+        allow create: if activePair() && isChild(familyId) && validAlert();
+        allow update, delete: if false;
+      }
+
       // Other collections remain closed
       // until their individual features are implemented.
     }

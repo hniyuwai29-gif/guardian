@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_tab">သတိပေးချက်များ</string>
+    <string name="alerts_empty">ကလေးဖုန်းမှ သတိပေးချက်များ မရောက်သေးပါ။</string>
+    <string name="alerts_error">သတိပေးချက်များ ရယူ၍ မရပါ။</string>
+    <string name="alerts_retry">ပြန်စမ်းမည်</string>
+    <string name="alerts_low_battery">ဘက်ထရီအား နည်းနေသည်</string>
+    <string name="alerts_app_installed">အက်ပ် ထည့်သွင်းထားသည်</string>
+    <string name="alerts_app_removed">အက်ပ် ဖယ်ရှားထားသည်</string>
+    <string name="alerts_battery_percentage">ဘက်ထရီအား %1$d%%</string>
+</resources>
