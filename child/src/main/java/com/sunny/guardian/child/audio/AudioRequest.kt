@@ -13,16 +13,15 @@ import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
 import com.sunny.guardian.core.firebase.AudioSessions
 
-internal data class AudioRequest(val familyId: String, val sessionId: String, val expiresAt: Long) {
+internal data class AudioRequest(val familyId: String, val sessionId: String) {
 
     fun isCurrent(context: Context): Boolean =
         familyId == FamilyPreferences.getFamilyId(context) &&
-            AudioSessions.sessionIdPattern.matches(sessionId) &&
-            expiresAt - System.currentTimeMillis() in 1..(AudioSessions.SESSION_MILLIS + 5_000)
+            AudioSessions.sessionIdPattern.matches(sessionId)
 
     fun intent(context: Context, target: Class<*>): Intent =
         Intent(context, target).putExtra("familyId", familyId)
-            .putExtra("sessionId", sessionId).putExtra("expiresAt", expiresAt)
+            .putExtra("sessionId", sessionId)
 
     fun notifyChild(context: Context) {
         if (!isCurrent(context) || !notificationAllowed(context)) return
@@ -37,7 +36,6 @@ internal data class AudioRequest(val familyId: String, val sessionId: String, va
             .setContentIntent(open)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setTimeoutAfter((expiresAt - System.currentTimeMillis()).coerceAtLeast(1))
             .build()
         context.getSystemService(NotificationManager::class.java).notify(REQUEST_NOTIFICATION, notification)
     }
@@ -49,7 +47,7 @@ internal data class AudioRequest(val familyId: String, val sessionId: String, va
         fun from(intent: Intent?): AudioRequest? {
             val family = intent?.getStringExtra("familyId") ?: return null
             val session = intent.getStringExtra("sessionId") ?: return null
-            return AudioRequest(family, session, intent.getLongExtra("expiresAt", 0L))
+            return AudioRequest(family, session)
         }
 
         fun notificationAllowed(context: Context): Boolean {

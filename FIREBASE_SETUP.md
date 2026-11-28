@@ -177,14 +177,18 @@ notification and approve on the child device. Verify that the parent plays
 audio while the child is speaking, the child's running notification and
 in-app status explicitly identify microphone use, and the child can stop
 from either location. Test parent stop, leaving the Audio tab, declining
-on the child, expiry, notification dismissal or blocking, and a signed-in
-account from another family.
+on the child, playback past one minute, notification dismissal or blocking,
+and a signed-in account from another family. If the parent process exits
+before it can close a session, reopen the Audio tab and tap Stop to clear it.
 
-The session lasts at most 60 seconds including the approval window.
+Once the child approves, the session runs until either device stops it.
 Firebase relays one-second PCM buffers as they are captured. Playback has
 network-dependent delay and skips stale chunks if it falls behind. There
-is no clip history. Android requires the microphone foreground service to
-start from a permitted context, so FCM only posts an approval notification.
+is no clip history. The child must approve each session from the visible
+app. Android restricts background starts of microphone foreground
+services because microphone access is a while-in-use permission.
+High-priority FCM does not itself grant background microphone access,
+so the message only posts the approval notification.
 Android 12 and later also show the system microphone indicator during use,
 and the app cannot suppress it.
 
