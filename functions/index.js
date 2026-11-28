@@ -151,7 +151,7 @@ exports.requestCameraSnapshot = onCall(async (request) => {
     if (family?.parentUid !== request.auth.uid) {
       throw new HttpsError("permission-denied", "Only the paired parent can request a snapshot.");
     }
-    if (!family.childDeviceId || family.active === false) {
+    if (!family.childDeviceId || (family.active !== undefined && family.active !== true)) {
       throw new HttpsError("failed-precondition", "No active child pairing.");
     }
     const registration = await tx.get(familyRef.collection("messaging").doc(family.childDeviceId));

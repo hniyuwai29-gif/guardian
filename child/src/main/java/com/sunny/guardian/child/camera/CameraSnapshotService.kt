@@ -6,9 +6,12 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
+import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -65,6 +68,7 @@ class CameraSnapshotService : LifecycleService() {
             return START_NOT_STICKY
         }
         busy = true
+        pending = request
         mutableStatus.value = R.string.camera_active
         lifecycleScope.launch {
             val result = try {
@@ -85,17 +89,24 @@ class CameraSnapshotService : LifecycleService() {
         val requestRef = CameraSnapshots.request(request.familyId, request.photoId)
         val record = requestRef.get(Source.SERVER).await()
         val facing = record.getString("facing")
-        if (record.getString("status") != "pending" || record.getString("childUid") != uid
-        ) return R.string.camera_inactive
+        if (record.getString("status") != "pending" || record.getString("childUid") != uid) {
+            return R.string.camera_inactive
+        }
         val selector = when (facing) {
             "front" -> CameraSelector.DEFAULT_FRONT_CAMERA
             "back" -> CameraSelector.DEFAULT_BACK_CAMERA
             else -> return R.string.camera_failed
         }
-        pending = request
         val cameraProvider = cameraProvider()
+        check(CameraRequest.allowed(this))
         provider = cameraProvider
-        val imageCapture = ImageCapture.Builder().build()
+        val resolution = ResolutionSelector.Builder()
+            .setResolutionStrategy(ResolutionStrategy(
+                Size(1600, 1200),
+                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+            ))
+            .build()
+        val imageCapture = ImageCapture.Builder().setResolutionSelector(resolution).build()
         capture = imageCapture
         cameraProvider.bindToLifecycle(this, selector, imageCapture)
 
