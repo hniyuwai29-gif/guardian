@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sos_button">SOS — အကူအညီတောင်းရန်</string>
+    <string name="sos_sending">SOS ပို့နေသည်…</string>
+    <string name="sos_sent">SOS ပို့ပြီးပြီ</string>
+    <string name="sos_failed">SOS ပို့၍ မရပါ။ ထပ်စမ်းပါ။</string>
+    <string name="sos_notification_action">SOS ဖွင့်ရန်</string>
+    <string name="sos_transparency">ပင်မစာမျက်နှာရှိ SOS ခလုတ်ကို နှိပ်လျှင် ချိတ်ဆက်ထားသော မိဘထံ အရေးပေါ်သတိပေးချက် ပို့ပါမည်။ နောက်ဆုံးသိထားသော တည်နေရာ ရရှိပါက အတူပို့ပါမည်။</string>
+</resources>

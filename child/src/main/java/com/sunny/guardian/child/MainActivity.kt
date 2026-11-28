@@ -70,6 +70,7 @@ import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.alerts.AlertsService
 import com.sunny.guardian.child.location.LocationForegroundService
+import com.sunny.guardian.child.sos.SosButton
 import com.sunny.guardian.child.usage.UsageForegroundService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingScheduler
@@ -173,6 +174,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         UsageGuideScreen(
+                            familyId = familyId,
                             usageAccessGranted = usageAccessGranted,
 
                             onOpenUsageSettings = {
@@ -570,7 +572,8 @@ fun ChildPairingScreen(
  * Existing Step 3 Usage Access guide.
  */
 @Composable
-fun UsageGuideScreen(
+private fun UsageGuideScreen(
+    familyId: String,
     usageAccessGranted: Boolean,
     onOpenUsageSettings: () -> Unit,
     onStartTracking: () -> Unit,
@@ -620,6 +623,9 @@ fun UsageGuideScreen(
                 text = "Guardian Child",
                 style = MaterialTheme.typography.headlineMedium
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            SosButton(familyId)
 
             ChildHelpLinks()
 

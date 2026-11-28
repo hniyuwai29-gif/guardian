@@ -83,6 +83,9 @@ class LocationUploadWorker(
 
             val timestamp = Timestamp.now()
             val point = LocationPoint(lat = location.latitude, lng = location.longitude, timestamp = timestamp)
+            LocationPreferences.saveSosLocation(
+                applicationContext, familyId, location.latitude, location.longitude
+            )
             family.collection("locations").add(point).await()
 
             try {

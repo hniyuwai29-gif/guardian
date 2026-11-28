@@ -153,6 +153,27 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      match /sos/{alertId} {
+        function activePair() {
+          return familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        function validSos() {
+          let alert = request.resource.data;
+          return alert.keys().hasOnly(["type", "timestamp", "lat", "lng"])
+            && alert.type == "sos"
+            && alert.timestamp == request.time
+            && (!alert.keys().hasAny(["lat", "lng"])
+              || (alert.lat is number && alert.lat >= -90 && alert.lat <= 90
+                && alert.lng is number && alert.lng >= -180 && alert.lng <= 180));
+        }
+
+        allow read: if isParent(familyId) && activePair();
+        allow create: if isChild(familyId) && activePair() && validSos();
+        allow update, delete: if false;
+      }
+
       function activeGeofencePair() {
         return familyData(familyId).get("active", true) == true
           && familyData(familyId).childDeviceId != "";

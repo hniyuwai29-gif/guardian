@@ -206,6 +206,11 @@ class LocationForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(
+                android.R.drawable.ic_dialog_alert,
+                getString(R.string.sos_notification_action),
+                openPendingIntent
+            )
+            .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 getString(R.string.notification_stop_sharing),
                 stopPendingIntent

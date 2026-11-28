@@ -12,6 +12,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
 class LocationCollector(
@@ -46,6 +47,16 @@ class LocationCollector(
             context,
             Manifest.permission.ACCESS_BACKGROUND_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    suspend fun getLastKnownLocation(): Location? {
+        return try {
+            client.lastLocation.await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun getCurrentLocation(): Location? {
