@@ -1,0 +1,202 @@
+package com.sunny.guardian.parent.audio
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.google.firebase.firestore.MetadataChanges
+import com.sunny.guardian.core.firebase.AudioSessions
+import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.parent.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+
+@Composable
+internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
+    val scope = rememberCoroutineScope()
+    val session = remember { AudioScreenSession() }
+    var status by remember { mutableIntStateOf(R.string.audio_ready) }
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) session.job?.cancel()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            session.job?.cancel()
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.audio_description))
+        Text(stringResource(status))
+        val running = status == R.string.audio_waiting || status == R.string.audio_playing
+        Button(
+            onClick = {
+                if (session.job?.isActive == true) {
+                    session.job?.cancel()
+                } else {
+                    if (session.job?.isCompleted == false) return@Button
+                    session.job = scope.launch {
+                        status = R.string.audio_waiting
+                        try {
+                            listen(familyId) { status = R.string.audio_playing }
+                            status = R.string.audio_ended
+                        } catch (cancelled: CancellationException) {
+                            status = R.string.audio_ended
+                            throw cancelled
+                        } catch (_: Exception) {
+                            status = R.string.audio_error
+                        }
+                    }
+                }
+            }
+        ) {
+            Text(stringResource(if (running) R.string.audio_stop else R.string.audio_request))
+        }
+    }
+}
+
+private class AudioScreenSession(var job: Job? = null)
+
+private data class LiveState(val phase: String, val latest: Int)
+
+private suspend fun listen(familyId: String, onPlaying: () -> Unit) {
+    val sessionId = UUID.randomUUID().toString().replace("-", "")
+    val payload = mapOf("familyId" to familyId, "sessionId" to sessionId)
+    val functions = FirebaseServices.functions
+    val open = functions.getHttpsCallable("openAudioSession")
+        .withTimeout(12, java.util.concurrent.TimeUnit.SECONDS).call(payload)
+    try {
+        val result = open.await().data as? Map<*, *>
+        val expiresAt = (result?.get("expiresAt") as? Number)?.toLong() ?: error("Missing session expiry")
+        withTimeoutOrNull((expiresAt - System.currentTimeMillis()).coerceIn(0, AudioSessions.SESSION_MILLIS)) {
+            playSession(familyId, sessionId, onPlaying)
+        }
+    } finally {
+        withContext(NonCancellable) {
+            try {
+                // Wait for the open call to settle so a quick stop cannot overtake it.
+                if (!open.isComplete) withTimeoutOrNull(12_500) { open.await() }
+            } finally {
+                try {
+                    withTimeoutOrNull(5_000) { functions.getHttpsCallable("closeAudioSession").call(payload).await() }
+                } catch (error: Exception) {
+                    android.util.Log.d("GuardianAudio", "Remote stop failed; session expires automatically", error)
+                }
+            }
+        }
+    }
+}
+
+private suspend fun playSession(familyId: String, sessionId: String, onPlaying: () -> Unit) = coroutineScope {
+    val latest = MutableStateFlow<Int?>(null)
+    val monitor = launch {
+        sessionUpdates(familyId, sessionId).takeWhile { it.phase != "ended" }.collect {
+            if (it.phase == "live" && it.latest >= 0) latest.value = it.latest
+        }
+    }
+    val player = launch(Dispatchers.IO) {
+        latest.filterNotNull().first()
+        val track = createTrack()
+        try {
+            check(track.state == AudioTrack.STATE_INITIALIZED)
+            track.play()
+            var next = 0
+            while (true) {
+                ensureActive()
+                val newest = latest.filterNotNull().first { it >= next }
+                // Skip a backlog so reconnection resumes close to the live edge.
+                next = maxOf(next, newest - 1)
+                val bytes = withTimeoutOrNull(5_000) {
+                    AudioSessions.chunk(familyId, sessionId, next).getBytes(AudioSessions.CHUNK_BYTES.toLong()).await()
+                } ?: error("Audio download timed out")
+                check(bytes.size == AudioSessions.CHUNK_BYTES)
+                withContext(Dispatchers.Main) { onPlaying() }
+                var offset = 0
+                while (offset < bytes.size) {
+                    ensureActive()
+                    val written = track.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_NON_BLOCKING)
+                    check(written >= 0)
+                    offset += written
+                    if (written == 0) delay(20)
+                }
+                next++
+            }
+        } finally {
+            track.release()
+        }
+    }
+    try {
+        monitor.join()
+    } finally {
+        player.cancel()
+    }
+}
+
+private fun sessionUpdates(familyId: String, sessionId: String) = callbackFlow {
+    val registration = AudioSessions.current(familyId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+        when {
+            error != null -> close(error)
+            snapshot != null && !snapshot.metadata.isFromCache -> {
+                if (snapshot.getString("sessionId") != sessionId) {
+                    trySend(LiveState("ended", -1))
+                } else {
+                    trySend(LiveState(snapshot.getString("phase").orEmpty(), snapshot.getLong("latest")?.toInt() ?: -1))
+                }
+            }
+        }
+    }
+    awaitClose { registration.remove() }
+}
+
+private fun createTrack(): AudioTrack {
+    val rate = AudioSessions.SAMPLE_RATE
+    val channels = AudioFormat.CHANNEL_OUT_MONO
+    val encoding = AudioFormat.ENCODING_PCM_16BIT
+    val minimum = AudioTrack.getMinBufferSize(rate, channels, encoding)
+    check(minimum > 0)
+    return AudioTrack.Builder()
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(channels).setEncoding(encoding).build())
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .setBufferSizeInBytes(maxOf(minimum, rate / 2))
+        .build()
+}

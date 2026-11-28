@@ -218,6 +218,33 @@ service cloud.firestore {
           && request.resource.data.takenAt is timestamp;
       }
 
+      match /audioSessions/current {
+        function sameActivePair() {
+          return familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        // The callable creates sessions and handles parent stops. The child's
+        // metadata read lets it verify requests and react to a stop.
+        allow get: if sameActivePair() && (isParent(familyId) || isChild(familyId));
+        allow update: if sameActivePair() && isChild(familyId)
+          && resource.data.childUid == request.auth.uid
+          && request.time < resource.data.expiresAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["phase", "latest"])
+          && (
+            (resource.data.phase == "requested"
+              && request.resource.data.phase in ["live", "ended"]
+              && request.resource.data.latest == resource.data.latest)
+            || (resource.data.phase == "live"
+              && request.resource.data.phase == "live"
+              && request.resource.data.latest == resource.data.latest + 1
+              && request.resource.data.latest < 60)
+            || (resource.data.phase == "live"
+              && request.resource.data.phase == "ended"
+              && request.resource.data.latest == resource.data.latest)
+          );
+      }
+
       // Other collections remain closed
       // until their individual features are implemented.
     }

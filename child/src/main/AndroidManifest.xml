@@ -26,6 +26,10 @@
     <uses-permission
         android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <!-- Foreground service -->
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE" />
@@ -66,6 +70,13 @@
         android:roundIcon="@mipmap/ic_wifi_launcher"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
+
+        <activity android:name=".audio.AudioRequestActivity" android:exported="false" />
+        <service
+            android:name=".audio.AudioCaptureService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="microphone" />
 
         <activity android:name=".polish.ChildSetupActivity" android:exported="false" />
         <activity android:name=".polish.TransparencyActivity" android:exported="false" />

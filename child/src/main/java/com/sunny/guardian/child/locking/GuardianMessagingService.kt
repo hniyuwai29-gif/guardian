@@ -3,6 +3,7 @@ package com.sunny.guardian.child.locking
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.sunny.guardian.child.FamilyPreferences
+import com.sunny.guardian.child.audio.AudioRequest
 import java.time.Instant
 import java.time.ZoneId
 
@@ -18,7 +19,14 @@ class GuardianMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val familyId = FamilyPreferences.getFamilyId(this) ?: return
         val data = message.data
-        if (data["command"] != "lock_now" || data["familyId"] != familyId) return
+        if (data["familyId"] != familyId) return
+        if (data["command"] == "audio_request") {
+            val sessionId = data["sessionId"] ?: return
+            val expiresAt = data["expiresAt"]?.toLongOrNull() ?: return
+            AudioRequest(familyId, sessionId, expiresAt).notifyChild(this)
+            return
+        }
+        if (data["command"] != "lock_now") return
 
         val now = System.currentTimeMillis()
         val sentAt = data["sentAt"]?.toLongOrNull() ?: return

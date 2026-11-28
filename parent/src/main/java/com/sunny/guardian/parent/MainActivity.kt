@@ -25,10 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
+import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
+import com.sunny.guardian.parent.audio.AudioScreen
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
@@ -67,24 +68,31 @@ class MainActivity : ComponentActivity() {
 
                 } else {
 
-                    var showGallery by rememberSaveable(familyId) { mutableStateOf(false) }
+                    var selectedTab by rememberSaveable(familyId) { mutableIntStateOf(0) }
                     Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                        PrimaryTabRow(selectedTabIndex = if (showGallery) 1 else 0) {
+                        PrimaryTabRow(selectedTabIndex = selectedTab) {
                             Tab(
-                                selected = !showGallery,
-                                onClick = { showGallery = false },
+                                selected = selectedTab == 0,
+                                onClick = { selectedTab = 0 },
                                 text = { Text(stringResource(R.string.gallery_usage_tab)) }
                             )
                             Tab(
-                                selected = showGallery,
-                                onClick = { showGallery = true },
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 },
                                 text = { Text(stringResource(R.string.gallery_tab)) }
                             )
+                            Tab(
+                                selected = selectedTab == 2,
+                                onClick = { selectedTab = 2 },
+                                text = { Text(stringResource(R.string.audio_tab)) }
+                            )
                         }
-                        if (showGallery) {
-                            key(familyId) { GalleryScreen(familyId) }
-                        } else {
-                            UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
+                        key(familyId) {
+                            when (selectedTab) {
+                                1 -> GalleryScreen(familyId)
+                                2 -> AudioScreen(familyId, lifecycle)
+                                else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
+                            }
                         }
                     }
                 }
@@ -607,7 +615,7 @@ private fun LockNowButton(familyId: String) {
             scope.launch {
                 val message = try {
                     PairingRepository().ensureAnonymousSignIn()
-                    FirebaseFunctions.getInstance().getHttpsCallable("lockChildNow")
+                    FirebaseServices.functions.getHttpsCallable("lockChildNow")
                         .call(mapOf("familyId" to familyId)).await()
                     R.string.lock_now_sent
                 } catch (exception: CancellationException) {

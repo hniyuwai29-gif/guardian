@@ -8,4 +8,14 @@
     <string name="lock_now_sent">လော့ခ်ချရန် အမိန့် ပို့ပြီးပါပြီ</string>
     <string name="lock_now_child_unavailable">ကလေးဖုန်းကို ချိတ်ဆက်ပြီး Guardian အက်ပ်ကို ဖွင့်ပါ</string>
     <string name="lock_now_failed">လော့ခ်ချရန် အမိန့် မပို့နိုင်ပါ</string>
+    <string name="audio_tab">အသံ</string>
+    <string name="audio_title">မိုက်ခရိုဖုန်းမှ တိုက်ရိုက်နားထောင်ရန်</string>
+    <string name="audio_description">ကလေး၏ဖုန်းတွင် တောင်းဆိုချက်ကို အတည်ပြုပြီးမှ အသံကြားရပါမည်။ တစ်ကြိမ်လျှင် စက္ကန့် ၆၀ အထိ နားထောင်နိုင်ပါသည်။</string>
+    <string name="audio_ready">နားထောင်ရန် အသင့်ဖြစ်ပါသည်။</string>
+    <string name="audio_waiting">ကလေး၏ဖုန်းမှ အတည်ပြုချက်နှင့် အသံကို စောင့်နေပါသည်။</string>
+    <string name="audio_playing">တိုက်ရိုက်အသံကို နားထောင်နေပါသည်။</string>
+    <string name="audio_ended">နားထောင်မှု ပြီးဆုံးပါပြီ။</string>
+    <string name="audio_error">အသံကို ချိတ်ဆက်၍ မရပါ။ ဖုန်းနှစ်လုံး၏ အင်တာနက်နှင့် တွဲချိတ်ထားမှုကို စစ်ဆေးပါ။</string>
+    <string name="audio_request">နားထောင်ရန် တောင်းဆိုမည်</string>
+    <string name="audio_stop">နားထောင်မှု ရပ်မည်</string>
 </resources>

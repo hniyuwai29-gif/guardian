@@ -149,3 +149,41 @@ The child considers the 50 most recently added accessible images. The
 parent lists up to 50 photos by capture date, falling back to the date
 added when capture metadata is missing. Turning sharing off stops future
 uploads. Previously uploaded photos remain visible to the paired parent.
+
+## Step 11 - Live Audio Listen
+
+Register both Android apps in the same Firebase project and supply their
+app-specific `google-services.json` files. Enable Anonymous Authentication,
+Firestore, Cloud Storage, Cloud Messaging, and Cloud Functions. Use the
+default Firestore database and Storage bucket, and grant Storage rules their
+requested Firestore access. The callables run in `us-central1` and need the
+same FCM send permissions as `lockChildNow`.
+
+```sh
+firebase deploy --only firestore:rules,storage,functions:openAudioSession,functions:closeAudioSession --project YOUR_PROJECT_ID
+```
+
+In the default Cloud Storage bucket, add a lifecycle Delete rule with
+Age set to 1 day, Matches prefix set to `families/`, and Matches suffix
+set to `.guardian-audio.pcm`. Keep any existing gallery lifecycle rules
+and review the bucket's soft-delete retention. The parent app downloads
+through the authenticated Storage SDK during the session. The bucket
+policy controls when expired audio objects are deleted.
+
+Rebuild both apps, pair them, open the child app to register its FCM token,
+and allow microphone access and the microphone notification channel. Open
+the Audio tab on the parent and request a session. Tap the child's Burmese
+notification and approve on the child device. Verify that the parent plays
+audio while the child is speaking, the child's running notification and
+in-app status explicitly identify microphone use, and the child can stop
+from either location. Test parent stop, leaving the Audio tab, declining
+on the child, expiry, notification dismissal or blocking, and a signed-in
+account from another family.
+
+The session lasts at most 60 seconds including the approval window.
+Firebase relays one-second PCM buffers as they are captured. Playback has
+network-dependent delay and skips stale chunks if it falls behind. There
+is no clip history. Android requires the microphone foreground service to
+start from a permitted context, so FCM only posts an approval notification.
+Android 12 and later also show the system microphone indicator during use,
+and the app cannot suppress it.

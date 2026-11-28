@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.*
 
 import androidx.compose.ui.Alignment
@@ -58,6 +60,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
+import com.sunny.guardian.child.audio.AudioCaptureService
+import com.sunny.guardian.child.audio.AudioRequestActivity
 import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.usage.UsageForegroundService
@@ -135,21 +139,34 @@ class MainActivity : ComponentActivity() {
 
                 } else {
 
-                    UsageGuideScreen(
-                        usageAccessGranted = usageAccessGranted,
-
-                        onOpenUsageSettings = {
-                            openUsageSettings()
-                        },
-
-                        onStartTracking = {
-                            startTracking()
-                        },
-
-                        onStopTracking = {
-                            stopTracking()
+                    Column(Modifier.fillMaxSize()) {
+                        val audioSharing by AudioCaptureService.sharing.collectAsState()
+                        if (audioSharing) {
+                            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp)) {
+                                Text(stringResource(R.string.audio_on))
+                                Button(onClick = {
+                                    startActivity(Intent(this@MainActivity, AudioRequestActivity::class.java))
+                                }) {
+                                    Text(stringResource(R.string.audio_channel))
+                                }
+                            }
                         }
-                    )
+                        UsageGuideScreen(
+                            usageAccessGranted = usageAccessGranted,
+
+                            onOpenUsageSettings = {
+                                openUsageSettings()
+                            },
+
+                            onStartTracking = {
+                                startTracking()
+                            },
+
+                            onStopTracking = {
+                                stopTracking()
+                            }
+                        )
+                    }
                 }
             }
         }
