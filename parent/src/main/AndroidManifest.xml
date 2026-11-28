@@ -16,6 +16,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".location.LocationDashboardActivity"
+            android:exported="false"
+            android:label="Child Location" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true">
 
