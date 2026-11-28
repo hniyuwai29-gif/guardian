@@ -1,6 +1,7 @@
 package com.sunny.guardian.core.firebase
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import com.sunny.guardian.core.models.Rule
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,16 @@ class RuleRepository(
             .await()
     }
 
+    suspend fun getBlockedApps(familyId: String): List<String> =
+        ruleDocument(familyId).get(Source.SERVER).await()
+            .toObject(Rule::class.java)?.blockedApps.orEmpty()
+
+    suspend fun updateBlockedApps(familyId: String, blockedApps: List<String>) {
+        ruleDocument(familyId)
+            .set(mapOf("blockedApps" to blockedApps), SetOptions.merge())
+            .await()
+    }
+
     /**
      * Creates a real-time Firestore Flow.
      *
@@ -69,7 +80,7 @@ class RuleRepository(
      * is cancelled.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun createRuleFlow(
+    fun ruleUpdates(
         familyId: String
     ): Flow<Rule?> = callbackFlow {
 
@@ -86,11 +97,11 @@ class RuleRepository(
                     return@addSnapshotListener
                 }
 
-                val rule = snapshot.toObject(
-                    Rule::class.java
-                )
-
-                trySend(rule)
+                try {
+                    trySend(snapshot.toObject(Rule::class.java))
+                } catch (exception: RuntimeException) {
+                    close(exception)
+                }
             }
 
             awaitClose {
@@ -118,7 +129,7 @@ class RuleRepository(
             "Family ID cannot be empty"
         }
 
-        return createRuleFlow(familyId)
+        return ruleUpdates(familyId)
             .catch {
                 emit(null)
             }

@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +40,7 @@ import androidx.compose.runtime.*
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 import androidx.core.content.ContextCompat
@@ -45,6 +49,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
 import com.sunny.guardian.core.firebase.PairingRepository
+import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
 import com.sunny.guardian.child.usage.UsageForegroundService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingScheduler
@@ -529,6 +534,8 @@ fun UsageGuideScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
 
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -541,6 +548,17 @@ fun UsageGuideScreen(
             )
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = {
+                    context.startActivity(Intent(context, AppBlockingGuideActivity::class.java))
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.app_blocking_title))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "Usage Access Setup",
