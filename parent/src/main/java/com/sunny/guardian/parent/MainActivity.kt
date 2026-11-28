@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,7 @@ import com.google.firebase.functions.FirebaseFunctionsException
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
+import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
 import com.sunny.guardian.parent.usage.UsageReportRepository
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     private var currentFamilyId by mutableStateOf<String?>(null)
 
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -64,12 +67,26 @@ class MainActivity : ComponentActivity() {
 
                 } else {
 
-                    UsageDashboardScreen(
-                        familyId = familyId,
-                        onShowPairingQr = {
-                            openPairing()
+                    var showGallery by rememberSaveable(familyId) { mutableStateOf(false) }
+                    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                        PrimaryTabRow(selectedTabIndex = if (showGallery) 1 else 0) {
+                            Tab(
+                                selected = !showGallery,
+                                onClick = { showGallery = false },
+                                text = { Text(stringResource(R.string.gallery_usage_tab)) }
+                            )
+                            Tab(
+                                selected = showGallery,
+                                onClick = { showGallery = true },
+                                text = { Text(stringResource(R.string.gallery_tab)) }
+                            )
                         }
-                    )
+                        if (showGallery) {
+                            key(familyId) { GalleryScreen(familyId) }
+                        } else {
+                            UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
+                        }
+                    }
                 }
             }
         }

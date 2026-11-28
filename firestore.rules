@@ -209,6 +209,15 @@ service cloud.firestore {
         allow read, delete: if false;
       }
 
+      match /gallery/{photoId} {
+        allow get: if isParent(familyId) || isChild(familyId);
+        allow list: if isParent(familyId);
+
+        allow create, update: if isChild(familyId)
+          && request.resource.data.keys().hasOnly(["takenAt"])
+          && request.resource.data.takenAt is timestamp;
+      }
+
       // Other collections remain closed
       // until their individual features are implemented.
     }

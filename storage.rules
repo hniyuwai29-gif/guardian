@@ -1,0 +1,19 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function family(familyId) {
+      return firestore.get(/databases/(default)/documents/families/$(familyId)).data;
+    }
+
+    match /families/{familyId}/gallery/{photoId}/{fileName} {
+      allow get: if request.auth != null
+        && family(familyId).parentUid == request.auth.uid;
+      allow create, update: if request.auth != null
+        && family(familyId).childDeviceId == request.auth.uid
+        && (fileName == "thumbnail" || fileName == "original")
+        && request.resource.contentType.matches("image/.*")
+        && request.resource.metadata.takenAtMillis.matches("[0-9]+");
+    }
+  }
+}

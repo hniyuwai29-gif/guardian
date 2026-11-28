@@ -122,3 +122,30 @@ The default function region is `us-central1`, which the parent app uses. The Clo
 Add the real per-app `google-services.json` files described above, rebuild and install both apps, pair them, and open Guardian on the child once so it can register its FCM token. Enable the child Accessibility service, accept Guardian's app-blocking disclosure, and grant Usage Access for the daily app limit.
 
 The daily limit counts foreground time in non-system apps from local midnight. A zero limit disables it. Downtime starts inclusively and ends exclusively in the child's local time, including overnight schedules. Equal start and end times define an empty interval. Configure both settings through the existing `families/{familyId}/rules/current` fields. A manual lock lasts until the next local midnight. Undelivered FCM lock commands expire after five minutes. The parent confirmation means FCM accepted the send. Verify enforcement on the paired child device after deployment.
+
+## Step 9 - Gallery
+
+Use the same Firebase project and the two app-specific configuration files
+described above. Enable Anonymous sign-in for pairing, create the default
+Cloud Firestore database, and provision the default Cloud Storage bucket.
+Check that both app configs reference that project and bucket.
+
+Deploy the updated `firestore.rules` and `storage.rules` using
+`firebase deploy --only firestore:rules,storage` with the intended project
+selected. Accept Firebase's prompt to grant Storage rules access to
+Firestore. The Storage rules read family membership from the default
+Firestore database on each authorized photo request.
+
+On two devices, pair the apps, enable photo sharing on the child device,
+and grant photo and notification access. Verify that the child displays
+the sharing status and ongoing notification, and that the parent can
+refresh the Gallery tab and open a thumbnail as a full photo. On Android
+14 and later, verify that selected-photo access limits uploads to the
+selected images. Stop sharing or disable the notification and check
+that new photos are no longer uploaded. Verify that a different family
+cannot read those photos or write into the paired family's gallery.
+
+The child considers the 50 most recently added accessible images. The
+parent lists up to 50 photos by capture date, falling back to the date
+added when capture metadata is missing. Turning sharing off stops future
+uploads. Previously uploaded photos remain visible to the paired parent.

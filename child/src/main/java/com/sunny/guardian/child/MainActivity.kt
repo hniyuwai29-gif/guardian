@@ -50,6 +50,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
+import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.usage.UsageForegroundService
 import com.sunny.guardian.child.usage.UsageStatsCollector
@@ -562,6 +563,9 @@ fun UsageGuideScreen(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            GallerySyncPanel()
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "Usage Access Setup",
