@@ -6,6 +6,29 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/families/$(familyId)).data;
     }
 
+    function currentAudio(familyId) {
+      return firestore.get(/databases/(default)/documents/families/$(familyId)/audioSessions/current).data;
+    }
+
+    match /families/{familyId}/audio/{sessionId}/{sequence} {
+      function liveSession(write) {
+        let member = family(familyId);
+        let session = currentAudio(familyId);
+        return member.get("active", true) == true
+          && member.childDeviceId == session.childUid
+          && session.sessionId == sessionId
+          && session.phase == "live"
+          && request.time < session.expiresAt
+          && sequence.matches("([0-9]|[1-5][0-9])[.]guardian-audio[.]pcm")
+          && request.auth.uid == (write ? session.childUid : member.parentUid);
+      }
+
+      allow get: if request.auth != null && liveSession(false);
+      allow create: if request.auth != null && liveSession(true)
+        && request.resource.size == 32000
+        && request.resource.contentType == "application/octet-stream";
+    }
+
     match /families/{familyId}/gallery/{photoId}/{fileName} {
       allow get: if request.auth != null
         && family(familyId).parentUid == request.auth.uid;

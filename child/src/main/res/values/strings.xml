@@ -21,4 +21,20 @@
     <string name="app_blocking_locked">ဤအက်ပ်ကို မိဘက ပိတ်ဆို့ထားသည်။</string>
     <string name="app_blocking_go_home">ပင်မမျက်နှာပြင်သို့ ပြန်မည်</string>
     <string name="phone_time_up">ဖုန်း သုံးချိန် ကုန်ပြီ</string>
+    <string name="audio_channel">မိုက်ခရိုဖုန်း အသံမျှဝေမှု</string>
+    <string name="audio_request">မိုက်ခရိုဖုန်းမှ တိုက်ရိုက်နားထောင်ရန် တောင်းဆိုချက်</string>
+    <string name="audio_request_hint">မိဘထံ အသံမျှဝေမည်၊ မမျှဝေမည်ကို ရွေးရန် နှိပ်ပါ။</string>
+    <string name="audio_approval_hint">မိဘက ဤဖုန်း၏ မိုက်ခရိုဖုန်းမှ တိုက်ရိုက်နားထောင်ရန် တောင်းဆိုထားပါသည်။ ခွင့်ပြုပါက မိုက်ခရိုဖုန်း ဖွင့်ထားကြောင်း အသိပေးချက် ပြသပါမည်။</string>
+    <string name="audio_approve">တိုက်ရိုက်အသံ မျှဝေမည်</string>
+    <string name="audio_decline">ငြင်းပယ်မည်</string>
+    <string name="audio_on">မိုက်ခရိုဖုန်း ဖွင့်ထားပါသည်</string>
+    <string name="audio_on_hint">တွဲချိတ်ထားသော မိဘထံ တိုက်ရိုက်အသံ မျှဝေနေပါသည်။</string>
+    <string name="audio_stop">မိုက်ခရိုဖုန်းကို ပိတ်မည်</string>
+    <string name="audio_starting">မိုက်ခရိုဖုန်း ဖွင့်ရန် ပြင်ဆင်နေပါသည်။</string>
+    <string name="audio_inactive">တိုက်ရိုက်အသံ မျှဝေမှု မရှိပါ။</string>
+    <string name="audio_unavailable">အသံမျှဝေ၍ မရပါ။ တောင်းဆိုချက်နှင့် အသိပေးချက် ဆက်တင်များကို စစ်ဆေးပါ။</string>
+    <string name="audio_permissions">အသံမျှဝေရန် မိုက်ခရိုဖုန်း ခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
+    <string name="audio_grant_mic">မိုက်ခရိုဖုန်း ခွင့်ပြုမည်</string>
+    <string name="setup_microphone">မိုက်ခရိုဖုန်း ခွင့်ပြုချက်</string>
+    <string name="setup_microphone_hint">မိဘ၏ တောင်းဆိုချက်ကို အတည်ပြုသည့်အခါ တိုက်ရိုက်အသံ မျှဝေရန် မိုက်ခရိုဖုန်းကို ခွင့်ပြုပါ။ အသံမျှဝေနေစဉ် အသိပေးချက် ပြသပါမည်။</string>
 </resources>

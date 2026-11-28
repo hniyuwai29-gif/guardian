@@ -45,3 +45,88 @@ exports.lockChildNow = onCall(async (request) => {
 
   return {accepted: true};
 });
+
+const AUDIO_SESSION_MS = 60_000;
+
+function audioRefs(request) {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in to manage a listen session.");
+  }
+  const {familyId, sessionId} = request.data ?? {};
+  if (typeof familyId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(familyId) ||
+      typeof sessionId !== "string" || !/^[a-f0-9]{32}$/.test(sessionId)) {
+    throw new HttpsError("invalid-argument", "Invalid listen session.");
+  }
+  const family = getFirestore().collection("families").doc(familyId);
+  return {familyId, sessionId, family, session: family.collection("audioSessions").doc("current")};
+}
+
+async function stopAudioSession(request, refs) {
+  await getFirestore().runTransaction(async (tx) => {
+    const family = (await tx.get(refs.family)).data();
+    if (family?.parentUid !== request.auth.uid) {
+      throw new HttpsError("permission-denied", "Only the paired parent can end a listen session.");
+    }
+    const current = (await tx.get(refs.session)).data();
+    if (current?.sessionId === refs.sessionId && current.phase !== "ended") {
+      tx.update(refs.session, {phase: "ended"});
+    }
+  });
+}
+
+exports.openAudioSession = onCall(async (request) => {
+  const refs = audioRefs(request);
+  const {token, expiresAt} = await getFirestore().runTransaction(async (tx) => {
+    const family = (await tx.get(refs.family)).data();
+    if (family?.parentUid !== request.auth.uid) {
+      throw new HttpsError("permission-denied", "Only the paired parent can request audio.");
+    }
+    if (!family.childDeviceId || (family.active !== undefined && family.active !== true)) {
+      throw new HttpsError("failed-precondition", "No active child pairing.");
+    }
+    const current = (await tx.get(refs.session)).data();
+    if (current && current.phase !== "ended" && current.expiresAt.toMillis() > Date.now()) {
+      throw new HttpsError("already-exists", "A listen session is already open.");
+    }
+    const registration = await tx.get(refs.family.collection("messaging").doc(family.childDeviceId));
+    const token = registration.get("token");
+    if (!token) {
+      throw new HttpsError("failed-precondition", "The child has no messaging token.");
+    }
+    const expiresAt = Date.now() + AUDIO_SESSION_MS;
+    tx.set(refs.session, {
+      sessionId: refs.sessionId,
+      childUid: family.childDeviceId,
+      phase: "requested",
+      latest: -1,
+      expiresAt: new Date(expiresAt),
+    });
+    return {token, expiresAt};
+  });
+
+  try {
+    await getMessaging().send({
+      token,
+      data: {
+        command: "audio_request",
+        familyId: refs.familyId,
+        sessionId: refs.sessionId,
+        expiresAt: String(expiresAt),
+      },
+      android: {priority: "high", ttl: AUDIO_SESSION_MS},
+    });
+  } catch (error) {
+    await stopAudioSession(request, refs);
+    if (error.code === "messaging/registration-token-not-registered") {
+      throw new HttpsError("failed-precondition", "Reopen Guardian on the child device.");
+    }
+    throw error;
+  }
+
+  return {expiresAt};
+});
+
+exports.closeAudioSession = onCall(async (request) => {
+  await stopAudioSession(request, audioRefs(request));
+  return {closed: true};
+});

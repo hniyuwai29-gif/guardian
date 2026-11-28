@@ -41,7 +41,6 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation(libs.firebase.functions)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
