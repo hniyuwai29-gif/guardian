@@ -23,10 +23,13 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.polish.TransparencyActivity
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.firebase.SocialDetectionSettings
 import java.util.Date
 
 class NotificationSyncService : NotificationListenerService() {
@@ -35,10 +38,13 @@ class NotificationSyncService : NotificationListenerService() {
     private var auth: FirebaseAuth? = null
     private var connected = false
     private var indicatorPosted = false
+    private var keywordListener: ListenerRegistration? = null
+    private var keywordPair: Pair<String, String>? = null
+    private var keywords = emptyList<String>()
     private val pairingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        refreshIndicator()
+        refreshSyncState()
     }
-    private val authListener = FirebaseAuth.AuthStateListener { refreshIndicator() }
+    private val authListener = FirebaseAuth.AuthStateListener { refreshSyncState() }
     private val indicatorSettingsListener = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             refreshIndicator()
@@ -60,7 +66,7 @@ class NotificationSyncService : NotificationListenerService() {
         if (FirebaseApp.getApps(this).any { it.name == FirebaseApp.DEFAULT_APP_NAME }) {
             auth = FirebaseServices.auth.also { it.addAuthStateListener(authListener) }
         }
-        refreshIndicator()
+        refreshSyncState()
     }
 
     override fun onListenerDisconnected() {
@@ -80,7 +86,7 @@ class NotificationSyncService : NotificationListenerService() {
         preferences.unregisterOnSharedPreferenceChangeListener(pairingListener)
         auth?.removeAuthStateListener(authListener)
         auth = null
-        refreshIndicator()
+        refreshSyncState()
     }
 
     override fun onNotificationPosted(posted: StatusBarNotification) {
@@ -95,18 +101,22 @@ class NotificationSyncService : NotificationListenerService() {
         val notification = posted.notification
         val extras = notification.extras ?: Bundle.EMPTY
         val messaging = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
+        val appPackage = posted.packageName
+        val appName = appName(appPackage)
+        val title = (extras.getCharSequence(Notification.EXTRA_TITLE)
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
+            ?: messaging?.conversationTitle)?.toString().orEmpty()
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+            ?: messaging?.messages?.lastOrNull()?.text)?.toString().orEmpty()
+        val postedAt = Timestamp(Date(posted.postTime))
         val data = mapOf(
-            "appPackage" to posted.packageName,
-            "appName" to appName(posted.packageName),
-            "title" to (extras.getCharSequence(Notification.EXTRA_TITLE)
-                ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
-                ?: messaging?.conversationTitle)?.toString().orEmpty(),
-            "text" to (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
-                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-                ?: messaging?.messages?.lastOrNull()?.text)
-                ?.toString().orEmpty(),
-            "postedAt" to Timestamp(Date(posted.postTime))
+            "appPackage" to appPackage,
+            "appName" to appName,
+            "title" to title,
+            "text" to text,
+            "postedAt" to postedAt
         )
         FirebaseServices.firestore.collection("families").document(familyId)
             .collection("notifications").add(data)
@@ -114,6 +124,50 @@ class NotificationSyncService : NotificationListenerService() {
                 val code = (error as? FirebaseFirestoreException)?.code
                 Log.w(TAG, "Notification upload failed ($code)")
             }
+        if (keywordPair != (familyId to auth?.currentUser?.uid)) return
+        for (keyword in keywords) {
+            val match = text.indexOf(keyword, ignoreCase = true)
+            if (match < 0 && !title.contains(keyword, ignoreCase = true)) continue
+
+            val start = (match - (SocialDetectionSettings.MAX_SNIPPET_LENGTH - keyword.length) / 2)
+                .coerceAtLeast(0)
+            val end = (start + SocialDetectionSettings.MAX_SNIPPET_LENGTH).coerceAtMost(text.length)
+            val snippet = text.substring(start, end)
+                .dropWhile(Char::isLowSurrogate).dropLastWhile(Char::isHighSurrogate)
+            SocialDetectionSettings.alerts(familyId).add(mapOf(
+                "appPackage" to appPackage,
+                "appName" to appName,
+                "keyword" to keyword,
+                "snippet" to snippet,
+                "timestamp" to postedAt
+            )).addOnFailureListener { error ->
+                val code = (error as? FirebaseFirestoreException)?.code
+                Log.w(TAG, "Social alert upload failed ($code)")
+            }
+        }
+    }
+
+    private fun refreshSyncState() {
+        refreshIndicator()
+        val familyId = pairedFamilyId()
+        val uid = auth?.currentUser?.uid
+        val pair = if (familyId != null && uid != null) familyId to uid else null
+        if (pair == keywordPair) return
+
+        keywordListener?.remove()
+        keywordPair = pair
+        keywords = emptyList()
+        keywordListener = pair?.let { current ->
+            SocialDetectionSettings.document(current.first)
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                    if (keywordPair == current) {
+                        // Use the current server settings so a stale cache cannot report removed keywords.
+                        keywords = snapshot?.takeUnless { it.metadata.isFromCache }
+                            ?.let(SocialDetectionSettings::keywords).orEmpty()
+                        if (error != null) Log.w(TAG, "Social detection settings unavailable (${error.code})")
+                    }
+                }
+        }
     }
 
     private fun pairedFamilyId(): String? =

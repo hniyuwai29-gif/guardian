@@ -1,0 +1,19 @@
+<resources>
+    <string name="social_alerts_title">လူမှုအက်ပ် သတိပေးချက်များ</string>
+    <string name="social_keywords_title">စောင့်ကြည့်မည့် စကားလုံးများ</string>
+    <string name="social_keyword_input">စကားလုံး သို့မဟုတ် စကားစု</string>
+    <string name="social_keyword_add">ထည့်ရန်</string>
+    <string name="social_keyword_remove">%1$s ကို ဖယ်ရန်</string>
+    <string name="social_keyword_invalid">စာလုံး ၁ မှ ၈၀ အတွင်း ထည့်ပါ။</string>
+    <string name="social_keyword_duplicate">ဤစကားလုံးကို ထည့်ထားပြီးဖြစ်သည်။</string>
+    <string name="social_keyword_limit">စကားလုံး ၅၀ အထိ ထည့်နိုင်ပါသည်။</string>
+    <string name="social_keyword_save_error">စကားလုံးများကို သိမ်း၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။</string>
+    <string name="social_keywords_load_error">စကားလုံးများကို ဖတ်၍ မရပါ။</string>
+    <string name="social_alerts_load_error">သတိပေးချက်များကို ဖတ်၍ မရပါ။</string>
+    <string name="social_loading">ဖတ်နေပါသည်…</string>
+    <string name="social_saving">သိမ်းနေပါသည်…</string>
+    <string name="social_retry">ထပ်စမ်းရန်</string>
+    <string name="social_keywords_empty">စောင့်ကြည့်မည့် စကားလုံး မရှိသေးပါ။</string>
+    <string name="social_alerts_empty">ကိုက်ညီသော သတိပေးချက် မရှိသေးပါ။</string>
+    <string name="social_alert_keyword">ကိုက်ညီသည့် စကားလုံး — %1$s</string>
+</resources>

@@ -258,3 +258,28 @@ Authenticated viewer reads require the matching active session.
 5. Try accessing a session and its frames from an unrelated signed-in account
    and verify the rules deny access. If a device is killed mid-session, use
    Stop in the parent tab to clear the stale session.
+
+## Social Content Detection (Step 20)
+
+Deploy the updated rules to the Firebase project used by both paired apps.
+
+```sh
+firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
+```
+
+The parent's Social Alerts tab creates `families/{familyId}/settings/socialDetection`
+when the first keyword is saved. Alerts use `families/{familyId}/socialAlerts`,
+ordered by notification time. The query uses Firestore's default single-field
+index on `timestamp`. The child starts matching once Firestore confirms the
+current keyword list.
+
+1. Pair both apps using their Firebase configuration files. On the child
+   device, grant notification access and allow Guardian's notification sync
+   indicator.
+2. Add a keyword in the parent's Social Alerts tab. Post notifications with
+   mixed-case matches in the title and body, then post a non-matching one.
+   Verify that each distinct matching keyword produces an alert with its app,
+   a short body snippet when available, and the notification time.
+3. Remove the keyword and post another matching notification after the settings
+   change reaches the child. Verify that no alert appears. Re-add the keyword,
+   dismiss or block the indicator, and verify that new uploads pause.
