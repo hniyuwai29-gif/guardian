@@ -1,6 +1,8 @@
 package com.sunny.guardian.child.polish
 
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.alerts.AlertsService
 
 class TransparencyActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        AlertsService.startIfEligible(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -42,6 +50,17 @@ class TransparencyActivity : ComponentActivity() {
                 }
                 PolishCard(R.string.notification_sync_title) {
                     Text(stringResource(R.string.transparency_notification_sync))
+                }
+                PolishCard(R.string.alerts_title) {
+                    Text(stringResource(R.string.alerts_transparency))
+                    Text(stringResource(R.string.alerts_notification_required))
+                    TextButton(onClick = {
+                        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        })
+                    }) {
+                        Text(stringResource(R.string.alerts_notification_settings))
+                    }
                 }
                 Text(stringResource(R.string.transparency_notifications))
             }

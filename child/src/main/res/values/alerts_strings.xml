@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_title">Guardian alerts</string>
+    <string name="alerts_monitoring">Sharing low battery and app install or removal alerts with your paired parent.</string>
+    <string name="alerts_transparency" formatted="false">Your paired parent receives an alert when your battery goes below 20% and when an app is installed or removed. Another low battery alert can be sent after the battery goes above 30%. Guardian shows an ongoing notification while alerts are active.</string>
+    <string name="alerts_notification_settings">Open alert notification settings</string>
+    <string name="alerts_notification_required">Allow Guardian alerts in Android notification settings to enable monitoring.</string>
+</resources>
