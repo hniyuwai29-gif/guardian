@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+
+    <string name="app_name">Guardian Child</string>
+
+    <string name="usage_notification_channel">
+        Guardian Usage Tracking
+    </string>
+
+    <string name="usage_notification_title">
+        မိဘ ထိန်းချုပ်ရေး app လည်ပတ်နေပါတယ်
+    </string>
+
+    <string name="usage_notification_description">
+        App usage statistics are being collected and synchronized.
+    </string>
+
+    <string name="stop_tracking">
+        Stop tracking
+    </string>
+
+</resources>
