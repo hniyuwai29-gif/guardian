@@ -28,6 +28,26 @@ service firebase.storage {
         && request.resource.contentType == "application/octet-stream";
     }
 
+    match /families/{familyId}/screen/{sessionId}/{fileName} {
+      function liveScreen(write) {
+        let member = family(familyId);
+        let session = firestore.get(/databases/(default)/documents/families/$(familyId)/screenSessions/current).data;
+        return member.get("active", true) == true
+          && member.childDeviceId == session.childUid
+          && session.sessionId == sessionId
+          && session.phase == "live"
+          && fileName.matches("(0|[1-9][0-9]*)[.]guardian-screen[.]jpg")
+          && request.auth.uid == (write ? session.childUid : member.parentUid);
+      }
+
+      allow get: if request.auth != null && liveScreen(false);
+      allow create: if request.auth != null && liveScreen(true)
+        && request.resource.size > 0 && request.resource.size <= 1024 * 1024
+        && request.resource.contentType == "image/jpeg"
+        && request.resource.metadata.keys().hasOnly([]);
+      allow delete: if request.auth != null && family(familyId).childDeviceId == request.auth.uid;
+    }
+
     match /families/{familyId}/camera/{photoId}/{fileName} {
       function cameraRequest() {
         return firestore.get(/databases/(default)/documents/families/$(familyId)/cameraRequests/$(photoId)).data;

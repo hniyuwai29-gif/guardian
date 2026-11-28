@@ -218,9 +218,10 @@ service cloud.firestore {
           && request.resource.data.takenAt is timestamp;
       }
 
-      match /audioSessions/current {
+      match /{captureCollection}/current {
         function sameActivePair() {
-          return familyData(familyId).get("active", true) == true
+          return captureCollection in ["audioSessions", "screenSessions"]
+            && familyData(familyId).get("active", true) == true
             && familyData(familyId).childDeviceId != "";
         }
 

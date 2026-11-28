@@ -5,6 +5,8 @@ import com.google.firebase.messaging.RemoteMessage
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.audio.AudioRequest
 import com.sunny.guardian.child.camera.CameraRequest
+import com.sunny.guardian.child.screen.ScreenRequest
+import com.sunny.guardian.core.firebase.ScreenSessions
 import com.sunny.guardian.core.firebase.CameraSnapshots
 import java.time.Instant
 import java.time.ZoneId
@@ -22,6 +24,13 @@ class GuardianMessagingService : FirebaseMessagingService() {
         val familyId = FamilyPreferences.getFamilyId(this) ?: return
         val data = message.data
         if (data["familyId"] != familyId) return
+        if (data["command"] == "screen_request") {
+            val sessionId = data["sessionId"] ?: return
+            if (ScreenSessions.sessionIdPattern.matches(sessionId)) {
+                ScreenRequest(familyId, sessionId).notifyChild(this)
+            }
+            return
+        }
         if (data["command"] == "camera_snapshot") {
             val photoId = data["photoId"] ?: return
             if (!CameraSnapshots.photoIdPattern.matches(photoId)) return

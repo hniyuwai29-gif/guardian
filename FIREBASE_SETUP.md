@@ -221,3 +221,40 @@ permission and restricts camera foreground services started from the
 background. High-priority FCM does not grant camera access in that context,
 regardless of the streaming transport. A continuous live stream would use
 battery and mobile data continuously while running.
+
+## Screen View LIVE (Step 13)
+
+Configure both Android apps in the same Firebase project with their
+app-specific `google-services.json` files. Enable Anonymous Authentication,
+Cloud Firestore, Cloud Storage, Cloud Messaging, and Cloud Functions. Use the
+default Firestore database and grant cross-service reads when deploying
+Storage rules.
+
+```sh
+firebase deploy --only firestore:rules,storage,functions:openScreenSession,functions:closeScreenSession --project YOUR_PROJECT_ID
+```
+
+Add a Storage bucket lifecycle Delete rule with Age set to 1 day, Matches
+prefix set to `families/`, and Matches suffix set to `.guardian-screen.jpg`.
+Keep the bucket's existing lifecycle rules and review its soft-delete
+retention. Live capture attempts to delete old frames and the latest frames
+on stop. Lifecycle cleanup covers files left by crashes or failed deletes.
+Authenticated viewer reads require the matching active session.
+
+1. Rebuild and pair the two apps. Open the child app so it registers its
+   FCM token. Enable its notifications and the screen-sharing channel.
+2. Request live viewing from the parent's screen tab with the child app in
+   the background. Confirm that the parent waits and the child gets a
+   notification. Open Guardian from it and accept the Android system dialog.
+3. Verify that the parent receives frames as the screen changes, including
+   when the child leaves Guardian. Check rotation and verify both child
+   status surfaces remain available. Use Stop on the parent and verify that
+   frames, capture, and the ongoing notification end. Repeat and use each
+   child Stop control. Verify capture stops when the ongoing notification
+   is dismissed or disabled. Android can also terminate projection.
+4. Start another request and cancel the system dialog. Confirm that the
+   request ends and no frame was published. Confirm that a prior consent
+   result and a previous session's notification cannot start new captures.
+5. Try accessing a session and its frames from an unrelated signed-in account
+   and verify the rules deny access. If a device is killed mid-session, use
+   Stop in the parent tab to clear the stale session.
