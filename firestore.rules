@@ -120,6 +120,83 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // --------------------------------
+      // Location points
+      // --------------------------------
+
+      match /locations/{locationId} {
+
+        // Only the authorized parent can read location history.
+        allow read: if isParent(familyId);
+
+        // Only the paired child can upload location points.
+        allow create: if isChild(familyId)
+
+          && request.resource.data.keys().hasOnly([
+            "lat",
+            "lng",
+            "timestamp"
+          ])
+
+          && request.resource.data.lat is number
+
+          && request.resource.data.lat >= -90
+          && request.resource.data.lat <= 90
+
+          && request.resource.data.lng is number
+
+          && request.resource.data.lng >= -180
+          && request.resource.data.lng <= 180
+
+          && request.resource.data.timestamp is timestamp;
+
+        allow update, delete: if false;
+      }
+
+      // --------------------------------
+      // Home safe zone
+      // --------------------------------
+
+      match /safeZones/{zoneId} {
+
+        // Only the parent can access the home zone.
+        allow read: if isParent(familyId);
+
+        // Only the parent can create or modify it.
+        allow create, update: if isParent(familyId)
+
+          && zoneId == "home"
+
+          && request.resource.data.keys().hasOnly([
+            "latitude",
+            "longitude",
+            "radiusMeters",
+            "enabled",
+            "updatedAt"
+          ])
+
+          && request.resource.data.latitude is number
+
+          && request.resource.data.latitude >= -90
+          && request.resource.data.latitude <= 90
+
+          && request.resource.data.longitude is number
+
+          && request.resource.data.longitude >= -180
+          && request.resource.data.longitude <= 180
+
+          && request.resource.data.radiusMeters is number
+
+          && request.resource.data.radiusMeters >= 50
+          && request.resource.data.radiusMeters <= 10000
+
+          && request.resource.data.enabled is bool
+
+          && request.resource.data.updatedAt is timestamp;
+
+        allow delete: if false;
+      }
+
       // Other collections remain closed
       // until their individual features are implemented.
     }
