@@ -216,9 +216,10 @@ fun LocationDashboardScreen(
         safeZone
     ) {
 
+        val zone = safeZone
         distanceFromHome != null &&
-            safeZone != null &&
-            distanceFromHome <= safeZone.radiusMeters
+            zone != null &&
+            distanceFromHome <= zone.radiusMeters
     }
 
     Surface(
