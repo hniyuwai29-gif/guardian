@@ -18,11 +18,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 import com.sunny.guardian.core.models.UsageReport
+import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
 import com.sunny.guardian.parent.usage.UsageReportRepository
 
@@ -118,6 +120,8 @@ fun UsageDashboardScreen(
     familyId: String,
     onShowPairingQr: () -> Unit
 ) {
+
+    val context = LocalContext.current
 
     val repository = remember {
         UsageReportRepository()
@@ -223,6 +227,19 @@ fun UsageDashboardScreen(
                 onClick = onShowPairingQr
             ) {
                 Text("Pairing QR")
+            }
+
+            Button(
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            context,
+                            LocationDashboardActivity::class.java
+                        )
+                    )
+                }
+            ) {
+                Text("Child Location")
             }
         }
 
