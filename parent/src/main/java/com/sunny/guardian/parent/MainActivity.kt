@@ -30,6 +30,7 @@ import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.audio.AudioScreen
+import com.sunny.guardian.parent.camera.CameraScreen
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
@@ -86,11 +87,17 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 2 },
                                 text = { Text(stringResource(R.string.audio_tab)) }
                             )
+                            Tab(
+                                selected = selectedTab == 3,
+                                onClick = { selectedTab = 3 },
+                                text = { Text(stringResource(R.string.camera_tab)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
                                 1 -> GalleryScreen(familyId)
                                 2 -> AudioScreen(familyId, lifecycle)
+                                3 -> CameraScreen(familyId)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }

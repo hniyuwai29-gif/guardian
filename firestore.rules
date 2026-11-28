@@ -245,6 +245,43 @@ service cloud.firestore {
           );
       }
 
+      function activeCameraPair() {
+        return familyData(familyId).get("active", true) == true;
+      }
+
+      match /cameraRequests/{photoId} {
+        allow get: if activeCameraPair()
+          && (isParent(familyId) || (isChild(familyId)
+            && resource.data.childUid == request.auth.uid
+            && request.time < resource.data.expiresAt));
+
+        allow update: if activeCameraPair() && isChild(familyId)
+          && resource.data.childUid == request.auth.uid
+          && resource.data.status == "pending"
+          && request.time < resource.data.expiresAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+          && (request.resource.data.status == "failed"
+            || (request.resource.data.status == "complete"
+              && existsAfter(/databases/$(database)/documents/families/$(familyId)/camera/$(photoId))));
+      }
+
+      match /camera/{photoId} {
+        function snapshotRequest() {
+          return get(/databases/$(database)/documents/families/$(familyId)/cameraRequests/$(photoId)).data;
+        }
+
+        allow read: if activeCameraPair() && isParent(familyId);
+        allow create: if activeCameraPair() && isChild(familyId)
+          && snapshotRequest().childUid == request.auth.uid
+          && snapshotRequest().status == "pending"
+          && request.time < snapshotRequest().expiresAt
+          && getAfter(/databases/$(database)/documents/families/$(familyId)/cameraRequests/$(photoId)).data.status == "complete"
+          && request.resource.data.keys().hasOnly(["takenAt", "facing", "takenBy"])
+          && request.resource.data.takenBy == request.auth.uid
+          && request.resource.data.facing == snapshotRequest().facing
+          && request.resource.data.takenAt is timestamp;
+      }
+
       // Other collections remain closed
       // until their individual features are implemented.
     }

@@ -60,6 +60,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
+import com.sunny.guardian.child.camera.CameraRequest
+import com.sunny.guardian.child.camera.CameraSnapshotService
 import com.sunny.guardian.child.audio.AudioCaptureService
 import com.sunny.guardian.child.audio.AudioRequestActivity
 import com.sunny.guardian.child.gallery.GallerySyncPanel
@@ -140,6 +142,15 @@ class MainActivity : ComponentActivity() {
                 } else {
 
                     Column(Modifier.fillMaxSize()) {
+                        val cameraStatus by CameraSnapshotService.status.collectAsState()
+                        if (cameraStatus == R.string.camera_active) {
+                            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp)) {
+                                Text(stringResource(cameraStatus))
+                                Button(onClick = { CameraSnapshotService.stop(this@MainActivity) }) {
+                                    Text(stringResource(R.string.camera_stop))
+                                }
+                            }
+                        }
                         val audioSharing by AudioCaptureService.sharing.collectAsState()
                         if (audioSharing) {
                             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp)) {
@@ -179,6 +190,16 @@ class MainActivity : ComponentActivity() {
 
         // Reload local pairing state.
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        CameraRequest.dashboardVisible = true
+    }
+
+    override fun onPause() {
+        CameraRequest.dashboardVisible = false
+        super.onPause()
     }
 
     /**

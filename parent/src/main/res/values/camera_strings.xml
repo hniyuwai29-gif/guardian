@@ -1,0 +1,17 @@
+<resources>
+    <string name="camera_tab">ကင်မရာ</string>
+    <string name="camera_front">ရှေ့ကင်မရာ</string>
+    <string name="camera_back">နောက်ကင်မရာ</string>
+    <string name="camera_pending">ဓာတ်ပုံ စောင့်နေသည်။ ကလေးဖုန်းတွင် အက်ပ်ဖွင့်ထားရန် လိုနိုင်ပါသည်။</string>
+    <string name="camera_received">ဓာတ်ပုံ ရရှိပါပြီ။</string>
+    <string name="camera_expired">ဓာတ်ပုံ တောင်းဆိုမှု အချိန်ကုန်သွားသည်။ ကလေးဖုန်းတွင် အက်ပ်ဖွင့်ပြီး ပြန်စမ်းပါ။</string>
+    <string name="camera_request_failed">ဓာတ်ပုံ တောင်း၍ မရပါ။ ကလေးဖုန်း၏ ချိတ်ဆက်မှုကို စစ်ဆေးပါ။</string>
+    <string name="camera_capture_failed">ကလေးဖုန်းမှ ဓာတ်ပုံ ရိုက်၍ သို့မဟုတ် ပေးပို့၍ မရပါ။</string>
+    <string name="camera_history_error">ဓာတ်ပုံ မှတ်တမ်း ရယူ၍ မရပါ။</string>
+    <string name="camera_image_error">ဓာတ်ပုံ ဖွင့်၍ မရပါ။</string>
+    <string name="camera_empty">ဓာတ်ပုံ မရှိသေးပါ။</string>
+    <string name="camera_latest">နောက်ဆုံးရ ဓာတ်ပုံ</string>
+    <string name="camera_history">ဓာတ်ပုံ မှတ်တမ်း</string>
+    <string name="camera_retry">ပြန်စမ်းမည်</string>
+    <string name="camera_more">နောက်ထပ် ကြည့်မည်</string>
+</resources>

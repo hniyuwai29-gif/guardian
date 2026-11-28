@@ -10,8 +10,13 @@ googleServices = "4.6.0"
 activityCompose = "1.11.0"
 coreKtx = "1.17.0"
 coroutines = "1.10.2"
+cameraX = "1.4.2"
+lifecycle = "2.9.4"
 
 [libraries]
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
+androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 # Compose BOM

@@ -1,0 +1,14 @@
+<resources>
+    <string name="setup_camera">ကင်မရာ ခွင့်ပြုချက်</string>
+    <string name="setup_camera_hint">မိဘက ဓာတ်ပုံ တောင်းနိုင်ရန် အက်ပ်ဆက်တင်ရှိ ခွင့်ပြုချက်များတွင် ကင်မရာ အသုံးပြုခွင့် ပေးပါ။ ရိုက်နေစဉ် အသိပေးချက်ကို မြင်ရပါမည်။</string>
+    <string name="camera_channel">ကင်မရာ ဓာတ်ပုံများ</string>
+    <string name="camera_request_title">မိဘက ဓာတ်ပုံ တောင်းထားသည်</string>
+    <string name="camera_request_hint">ဓာတ်ပုံရိုက်ရန် အက်ပ်ကို ဖွင့်ပါ။</string>
+    <string name="camera_active">ကင်မရာ အသုံးပြုနေသည်</string>
+    <string name="camera_active_hint">မိဘအတွက် ဓာတ်ပုံ ရိုက်နေသည်။</string>
+    <string name="camera_stop">ကင်မရာ ရပ်မည်</string>
+    <string name="camera_inactive">လက်ရှိ ကင်မရာ အသုံးမပြုပါ။</string>
+    <string name="camera_failed">ဓာတ်ပုံ ရိုက်၍ သို့မဟုတ် ပေးပို့၍ မရပါ။</string>
+    <string name="camera_finished">ဓာတ်ပုံ ပေးပို့ပြီးပါပြီ။</string>
+    <string name="camera_permissions">ကင်မရာ အသုံးပြုရန် ကင်မရာနှင့် အသိပေးချက် ခွင့်ပြုချက်များကို စစ်ဆေးပါ။</string>
+</resources>
