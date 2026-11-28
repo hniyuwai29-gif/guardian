@@ -32,6 +32,12 @@ internal object GallerySync {
         get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
+    fun mediaPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= 34) {
+        arrayOf(mediaPermission, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    } else {
+        arrayOf(mediaPermission)
+    }
+
     fun hasMediaAccess(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, mediaPermission) == PackageManager.PERMISSION_GRANTED ||
             (Build.VERSION.SDK_INT >= 34 && ContextCompat.checkSelfPermission(

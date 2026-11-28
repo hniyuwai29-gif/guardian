@@ -80,11 +80,7 @@ internal fun GallerySyncPanel() {
                         GallerySync.disable(context)
                         updateStatus()
                     } else {
-                        val permissions = buildList {
-                            add(GallerySync.mediaPermission)
-                            if (Build.VERSION.SDK_INT >= 34) add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-                        }
-                        mediaPermission.launch(permissions.toTypedArray())
+                        mediaPermission.launch(GallerySync.mediaPermissions())
                     }
                 }) {
                     Text(stringResource(if (active) R.string.gallery_disable else R.string.gallery_enable))

@@ -243,6 +243,36 @@ service cloud.firestore {
         allow read, delete: if false;
       }
 
+      function activeImageAlertPair() {
+        return familyData(familyId).get("active", true) == true
+          && familyData(familyId).childDeviceId != "";
+      }
+
+      match /imageAlerts/{alertId} {
+        function validAlert() {
+          let alert = request.resource.data;
+          return alertId.matches("[0-9]{1,19}_[0-9]{1,19}")
+            && alert.keys().hasOnly(["fileName", "takenAt", "reason", "createdAt"])
+            && alert.fileName is string && alert.fileName.size() > 0 && alert.fileName.size() <= 240
+            && alert.takenAt is timestamp
+            && alert.reason == "Swimwear"
+            && alert.createdAt == request.time;
+        }
+
+        allow read: if isParent(familyId) && activeImageAlertPair();
+        allow create: if isChild(familyId) && activeImageAlertPair() && validAlert();
+        allow update, delete: if false;
+      }
+
+      match /imageAlertMessaging/parent {
+        allow create, update: if isParent(familyId) && activeImageAlertPair()
+          && request.resource.data.keys().hasOnly(["token"])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0
+          && request.resource.data.token.size() <= 4096;
+        allow read, delete: if false;
+      }
+
       match /gallery/{photoId} {
         allow get: if isParent(familyId) || isChild(familyId);
         allow list: if isParent(familyId);

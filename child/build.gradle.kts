@@ -62,6 +62,8 @@ dependencies {
     // visible here transitively; it must be declared here.
     implementation(libs.kotlinx.coroutines.play.services)
 
+    implementation("com.google.mlkit:image-labeling:17.0.9")
+
     // Existing usage tracking
     implementation("androidx.work:work-runtime-ktx:2.11.0")
 

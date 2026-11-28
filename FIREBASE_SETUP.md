@@ -283,3 +283,48 @@ current keyword list.
 3. Remove the keyword and post another matching notification after the settings
    change reaches the child. Verify that no alert appears. Re-add the keyword,
    dismiss or block the indicator, and verify that new uploads pause.
+
+## Inappropriate Image Detection (Step 21)
+
+Deploy the updated Firestore and Storage rules. To enable push notifications,
+deploy the Firestore trigger and enable Firebase Cloud Messaging in the same
+Firebase project. Function deployment requires a Blaze project. Configure
+Firebase Storage and grant its rules access to the default Firestore database
+if prompted.
+
+```sh
+firebase deploy --only firestore:rules,storage
+firebase deploy --only functions:notifyParentOfImageAlert
+```
+
+On the child phone, open Guardian after upgrading and grant photo and
+notification access. The photo permission is shared with Gallery Sharing
+and can be granted through child setup with Gallery Sharing off. On Android
+with selected-photo access, the scan can see only the permitted photos.
+The scan pauses when its ongoing notification or photo access is unavailable.
+WorkManager requests scans every 30 minutes when connected, subject to Android
+scheduling. It processes recent MediaStore additions (up to seven days old)
+after pairing. On existing paired installations without a pairing timestamp,
+the cutoff is the first open after upgrading. MediaStore records addition time
+to the second, so photos from the cutoff second are skipped.
+
+The bundled ML Kit Image Labeling base model runs on-device without a paid
+classifier service. The only review signal is the published **Swimwear** label
+at confidence **0.80 or higher**. This general-purpose label can flag ordinary
+swimwear and miss explicit images. No on-device classifier reliably detects all
+explicit content. Review each alert in context.
+[ML Kit base-model labels](https://developers.google.com/ml-kit/vision/image-labeling/label-map)
+
+Step 21 uploads only a JPEG thumbnail (at most 192 pixels on its longest edge)
+and the file name, capture time (MediaStore addition time when capture time is
+absent), and matched label. It does not upload the original. The parent's
+Image Alerts tab shows alerts newest first by the time they were flagged.
+Enable notifications from the tab for optional push alerts. Push payloads
+carry alert identifiers only. The tab works with the deployed rules even when
+push delivery is disabled.
+
+To check on paired devices, leave one photo in the gallery from before the
+cutoff, then add a new ordinary swimwear photo likely to receive the model's
+label. Check for the child scan notification, the parent's new alert and
+thumbnail, and the push after enabling notifications. Confirm the old photo is
+absent. Disable the child's scan notification channel and confirm scans pause.

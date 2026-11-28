@@ -50,6 +50,12 @@ class TransparencyActivity : ComponentActivity() {
                 }
                 PolishCard(R.string.setup_photos) {
                     Text(stringResource(R.string.transparency_photos))
+                    Text(stringResource(R.string.image_scan_disclosure))
+                    TextButton(onClick = {
+                        startActivity(Intent(this@TransparencyActivity, ChildSetupActivity::class.java))
+                    }) {
+                        Text(stringResource(R.string.setup_title))
+                    }
                 }
                 PolishCard(R.string.notification_sync_title) {
                     Text(stringResource(R.string.transparency_notification_sync))

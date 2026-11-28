@@ -42,6 +42,8 @@ import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.webfilter.WebFilterScreen
 import com.sunny.guardian.parent.communications.CommunicationsScreen
 import com.sunny.guardian.parent.gallery.GalleryScreen
+import com.sunny.guardian.parent.imagealerts.ImageAlertMessagingService
+import com.sunny.guardian.parent.imagealerts.ImageAlertsScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
 import com.sunny.guardian.parent.usage.UsageReportRepository
@@ -54,6 +56,8 @@ import kotlinx.coroutines.tasks.await
 
 class MainActivity : ComponentActivity() {
 
+    private var openImageAlerts by mutableIntStateOf(0)
+
     private var currentFamilyId by mutableStateOf<String?>(null)
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
         currentFamilyId =
             FamilyPreferences.getFamilyId(this)
 
+        handleImageAlertIntent(intent)
         setContent {
             MaterialTheme {
 
@@ -79,6 +84,12 @@ class MainActivity : ComponentActivity() {
                 } else {
 
                     var selectedTab by rememberSaveable(familyId) { mutableIntStateOf(0) }
+                    LaunchedEffect(openImageAlerts) {
+                        if (openImageAlerts > 0) {
+                            selectedTab = 11
+                            openImageAlerts = 0
+                        }
+                    }
                     val sosAlerts = rememberSosAlerts(familyId)
                     Column(Modifier.fillMaxSize().systemBarsPadding()) {
                         if (selectedTab != 7) {
@@ -140,6 +151,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 10 },
                                 text = { Text(stringResource(R.string.social_alerts_title)) }
                             )
+                            Tab(
+                                selected = selectedTab == 11,
+                                onClick = { selectedTab = 11 },
+                                text = { Text(stringResource(R.string.image_alerts_title)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
@@ -153,6 +169,7 @@ class MainActivity : ComponentActivity() {
                                 8 -> WebFilterScreen(familyId)
                                 9 -> CommunicationsScreen(familyId)
                                 10 -> SocialAlertsScreen(familyId)
+                                11 -> ImageAlertsScreen(familyId)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }
@@ -167,6 +184,19 @@ class MainActivity : ComponentActivity() {
 
         currentFamilyId =
             FamilyPreferences.getFamilyId(this)
+        ImageAlertMessagingService.register(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleImageAlertIntent(intent)
+    }
+
+    private fun handleImageAlertIntent(intent: Intent) {
+        if (intent.getBooleanExtra(ImageAlertMessagingService.OPEN_IMAGE_ALERTS, false)) {
+            intent.removeExtra(ImageAlertMessagingService.OPEN_IMAGE_ALERTS)
+            openImageAlerts++
+        }
     }
 
     private fun openPairing() {
