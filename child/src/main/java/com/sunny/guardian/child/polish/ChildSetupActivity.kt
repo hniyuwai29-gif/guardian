@@ -32,6 +32,7 @@ import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.screen.ScreenRequest
 import com.sunny.guardian.child.screen.ScreenRequestActivity
 import com.sunny.guardian.child.location.LocationForegroundService
+import com.sunny.guardian.child.notifications.NotificationSyncService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingConfig
 
@@ -69,7 +70,8 @@ class ChildSetupActivity : ComponentActivity() {
             GallerySync.CHANNEL,
             AudioRequest.CHANNEL,
             CameraRequest.CHANNEL,
-            ScreenRequest.CHANNEL
+            ScreenRequest.CHANNEL,
+            NotificationSyncService.CHANNEL_ID
         )
         val notificationsEnabled = notifications.areNotificationsEnabled() && requiredChannels.none { id ->
             notifications.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE
@@ -126,6 +128,13 @@ class ChildSetupActivity : ComponentActivity() {
                 R.string.setup_screen_open
             ) {
                 startActivity(Intent(this, ScreenRequestActivity::class.java))
+            },
+            PermissionStep(
+                R.string.notification_sync_title,
+                status(NotificationSyncService.isAccessGranted(this)),
+                R.string.setup_notification_access_hint
+            ) {
+                openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             },
             PermissionStep(R.string.setup_notifications, status(notificationsEnabled), R.string.setup_notifications_hint) {
                 openSettings(

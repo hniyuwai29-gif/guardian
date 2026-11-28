@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_tab">အသိပေးချက်များ</string>
+    <string name="notifications_empty">ကလေးဖုန်းမှ အသိပေးချက်များ မရောက်သေးပါ။</string>
+    <string name="notifications_error">အသိပေးချက်များ ရယူ၍ မရပါ။</string>
+    <string name="notifications_retry">ပြန်စမ်းမည်</string>
+    <string name="notifications_no_content">ဤအသိပေးချက်အတွက် စာသား မရရှိပါ။</string>
+</resources>
