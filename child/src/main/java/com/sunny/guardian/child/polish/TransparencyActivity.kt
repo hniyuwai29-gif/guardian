@@ -24,11 +24,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.alerts.AlertsService
+import com.sunny.guardian.child.webfilter.WebFilterMonitor
 
 class TransparencyActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AlertsService.startIfEligible(this)
+        WebFilterMonitor.refresh(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +66,14 @@ class TransparencyActivity : ComponentActivity() {
                         })
                     }) {
                         Text(stringResource(R.string.alerts_notification_settings))
+                    }
+                }
+                PolishCard(R.string.web_filter_title) {
+                    Text(stringResource(R.string.web_filter_permission_hint))
+                    TextButton(onClick = {
+                        startActivity(Intent(this@TransparencyActivity, ChildSetupActivity::class.java))
+                    }) {
+                        Text(stringResource(R.string.setup_title))
                     }
                 }
                 Text(stringResource(R.string.transparency_notifications))

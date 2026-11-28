@@ -5,6 +5,7 @@
     <uses-permission
         android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Identify system apps so the accessibility lock can leave them accessible. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -104,6 +105,20 @@
             android:exported="false"
             android:stopWithTask="true"
             android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".webfilter.WebFilterVpnService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false" />
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-visible DNS-only VPN for paired family domain blocking" />
+        </service>
 
         <activity android:name=".polish.ChildSetupActivity" android:exported="false" />
         <activity android:name=".polish.TransparencyActivity" android:exported="false" />

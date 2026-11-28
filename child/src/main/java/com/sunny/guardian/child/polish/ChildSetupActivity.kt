@@ -6,12 +6,14 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,9 +37,18 @@ import com.sunny.guardian.child.location.LocationForegroundService
 import com.sunny.guardian.child.notifications.NotificationSyncService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingConfig
+import com.sunny.guardian.child.webfilter.WebFilterMonitor
+import com.sunny.guardian.child.webfilter.WebFilterVpnService
 
 class ChildSetupActivity : ComponentActivity() {
     private var permissions by mutableStateOf<List<PermissionStep>>(emptyList())
+
+    private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (VpnService.prepare(this) != null) {
+            Toast.makeText(this, R.string.web_filter_permission_denied, Toast.LENGTH_LONG).show()
+        }
+        refreshChecklist()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +66,11 @@ class ChildSetupActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshChecklist()
+    }
+
+    private fun refreshChecklist() {
+        WebFilterMonitor.refresh(this)
         val appSettings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         val usageAccess = UsageStatsCollector(this).hasUsageAccess()
         val accessibility = isAppBlockingServiceEnabled(this)
@@ -71,13 +87,31 @@ class ChildSetupActivity : ComponentActivity() {
             AudioRequest.CHANNEL,
             CameraRequest.CHANNEL,
             ScreenRequest.CHANNEL,
-            NotificationSyncService.CHANNEL_ID
+            NotificationSyncService.CHANNEL_ID,
+            WebFilterVpnService.CHANNEL_ID
         )
         val notificationsEnabled = notifications.areNotificationsEnabled() && requiredChannels.none { id ->
             notifications.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE
         }
 
         permissions = listOf(
+            PermissionStep(
+                R.string.web_filter_title,
+                status(VpnService.prepare(this) == null),
+                R.string.web_filter_permission_hint,
+                R.string.web_filter_permission_action
+            ) {
+                val request = VpnService.prepare(this)
+                if (request == null) {
+                    WebFilterMonitor.refresh(this)
+                } else {
+                    try {
+                        vpnPermission.launch(request)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, R.string.web_filter_permission_denied, Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
             PermissionStep(R.string.setup_usage, status(usageAccess), R.string.setup_usage_hint) {
                 openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appSettings)
             },

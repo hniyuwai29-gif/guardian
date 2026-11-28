@@ -1,0 +1,17 @@
+<resources>
+    <string name="web_filter_title">ဝဘ်ဆိုက် ပိတ်ဆို့မှု</string>
+    <string name="web_filter_summary">ထည့်ထားသည့် ဒိုမိန်းနှင့် ၎င်း၏ ဒိုမိန်းခွဲများကို DNS မှတစ်ဆင့် ပိတ်ဆို့ပါမည်။ ဝဘ်စာမျက်နှာ အကြောင်းအရာကို စစ်ဆေးခြင်း မရှိပါ။</string>
+    <string name="web_filter_on">ပိတ်ဆို့မှု ဖွင့်ထားသည်</string>
+    <string name="web_filter_off">ပိတ်ဆို့မှု ပိတ်ထားသည်</string>
+    <string name="web_filter_domain">ဒိုမိန်းအမည်</string>
+    <string name="web_filter_add">ထည့်မည်</string>
+    <string name="web_filter_remove">ဖယ်ရှားမည်</string>
+    <string name="web_filter_empty">ပိတ်ဆို့ထားသည့် ဒိုမိန်း မရှိသေးပါ။</string>
+    <string name="web_filter_loading">ဒိုမိန်းစာရင်းကို ဖတ်နေသည်…</string>
+    <string name="web_filter_saving">သိမ်းဆည်းနေသည်…</string>
+    <string name="web_filter_load_error">ဒိုမိန်းစာရင်းကို ဖတ်၍ မရပါ။</string>
+    <string name="web_filter_save_error">ပြောင်းလဲမှုကို သိမ်းဆည်း၍ မရပါ။ ထပ်ကြိုးစားပါ။</string>
+    <string name="web_filter_retry">ထပ်ကြိုးစားမည်</string>
+    <string name="web_filter_invalid">example.com ကဲ့သို့ မှန်ကန်သော ဒိုမိန်းအမည်သာ ထည့်ပါ။ https://၊ လမ်းကြောင်း၊ ပေါက်နံပါတ် သို့မဟုတ် ကွက်လပ် မထည့်ပါနှင့်။</string>
+    <string name="web_filter_duplicate">ဤဒိုမိန်းကို ထည့်ထားပြီးပါပြီ။</string>
+</resources>
