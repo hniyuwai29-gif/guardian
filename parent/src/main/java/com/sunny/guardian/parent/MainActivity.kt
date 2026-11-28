@@ -32,6 +32,7 @@ import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.audio.AudioScreen
 import com.sunny.guardian.parent.camera.CameraScreen
 import com.sunny.guardian.parent.screen.ScreenView
+import com.sunny.guardian.parent.social.SocialAlertsScreen
 import com.sunny.guardian.parent.sos.SosBanner
 import com.sunny.guardian.parent.sos.SosHistory
 import com.sunny.guardian.parent.sos.rememberSosAlerts
@@ -134,6 +135,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 9 },
                                 text = { Text(stringResource(R.string.communications_tab)) }
                             )
+                            Tab(
+                                selected = selectedTab == 10,
+                                onClick = { selectedTab = 10 },
+                                text = { Text(stringResource(R.string.social_alerts_title)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
@@ -146,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 7 -> SosHistory(sosAlerts)
                                 8 -> WebFilterScreen(familyId)
                                 9 -> CommunicationsScreen(familyId)
+                                10 -> SocialAlertsScreen(familyId)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }

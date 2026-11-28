@@ -362,6 +362,34 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      function activeSocialDetectionPair(familyId) {
+        return familyData(familyId).get("active", true) == true
+          && familyData(familyId).childDeviceId != "";
+      }
+
+      match /settings/socialDetection {
+        allow get: if activeSocialDetectionPair(familyId) && (isParent(familyId) || isChild(familyId));
+        allow create, update: if activeSocialDetectionPair(familyId) && isParent(familyId)
+          && request.resource.data.keys().hasOnly(["keywords"])
+          && request.resource.data.keywords is list
+          && request.resource.data.keywords.size() <= 50;
+      }
+
+      match /socialAlerts/{alertId} {
+        allow read: if activeSocialDetectionPair(familyId) && isParent(familyId);
+        allow create: if activeSocialDetectionPair(familyId) && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["appPackage", "appName", "keyword", "snippet", "timestamp"])
+          && request.resource.data.appPackage is string
+          && request.resource.data.appName is string
+          && request.resource.data.keyword is string
+          && request.resource.data.keyword.size() > 0
+          && request.resource.data.keyword.size() <= 80
+          && request.resource.data.snippet is string
+          && request.resource.data.snippet.size() <= 160
+          && request.resource.data.timestamp is timestamp;
+        allow update, delete: if false;
+      }
+
       match /alerts/{alertId} {
         function activePair() {
           return familyData(familyId).get("active", true) == true
