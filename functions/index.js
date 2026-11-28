@@ -130,3 +130,56 @@ exports.closeAudioSession = onCall(async (request) => {
   await stopAudioSession(request, audioRefs(request));
   return {closed: true};
 });
+
+const CAMERA_REQUEST_MS = 120_000;
+
+exports.requestCameraSnapshot = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in to request a snapshot.");
+  }
+  const {familyId, facing} = request.data ?? {};
+  if (typeof familyId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(familyId) ||
+      !["front", "back"].includes(facing)) {
+    throw new HttpsError("invalid-argument", "Invalid snapshot request.");
+  }
+
+  const db = getFirestore();
+  const familyRef = db.collection("families").doc(familyId);
+  const snapshot = familyRef.collection("cameraRequests").doc();
+  const token = await db.runTransaction(async (tx) => {
+    const family = (await tx.get(familyRef)).data();
+    if (family?.parentUid !== request.auth.uid) {
+      throw new HttpsError("permission-denied", "Only the paired parent can request a snapshot.");
+    }
+    if (!family.childDeviceId || family.active === false) {
+      throw new HttpsError("failed-precondition", "No active child pairing.");
+    }
+    const registration = await tx.get(familyRef.collection("messaging").doc(family.childDeviceId));
+    const token = registration.get("token");
+    if (!token) {
+      throw new HttpsError("failed-precondition", "The child has no messaging token.");
+    }
+    tx.create(snapshot, {
+      childUid: family.childDeviceId,
+      facing,
+      expiresAt: new Date(Date.now() + CAMERA_REQUEST_MS),
+      status: "pending",
+    });
+    return token;
+  });
+
+  try {
+    await getMessaging().send({
+      token,
+      data: {command: "camera_snapshot", familyId, photoId: snapshot.id},
+      android: {priority: "high", ttl: CAMERA_REQUEST_MS},
+    });
+  } catch (error) {
+    await snapshot.delete();
+    if (error.code === "messaging/registration-token-not-registered") {
+      throw new HttpsError("failed-precondition", "Reopen Guardian on the child device.");
+    }
+    throw error;
+  }
+  return {photoId: snapshot.id};
+});

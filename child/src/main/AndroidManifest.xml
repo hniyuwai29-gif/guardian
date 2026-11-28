@@ -8,9 +8,10 @@
     <!-- Identify system apps so the accessibility lock can leave them accessible. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
-    <!-- QR scanning -->
+    <!-- QR scanning and remote snapshots -->
     <uses-permission
         android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 
     <!-- Usage tracking -->
     <uses-permission
@@ -70,6 +71,13 @@
         android:roundIcon="@mipmap/ic_wifi_launcher"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
+
+        <activity android:name=".camera.CameraRequestActivity" android:exported="false" />
+        <service
+            android:name=".camera.CameraSnapshotService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="camera" />
 
         <activity android:name=".audio.AudioRequestActivity" android:exported="false" />
         <service

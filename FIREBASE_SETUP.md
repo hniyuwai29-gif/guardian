@@ -187,3 +187,33 @@ is no clip history. Android requires the microphone foreground service to
 start from a permitted context, so FCM only posts an approval notification.
 Android 12 and later also show the system microphone indicator during use,
 and the app cannot suppress it.
+
+## Step 12 - Remote Camera snapshots
+
+Use the same Firebase project, two Android app registrations and per-app
+`google-services.json` files described above. Enable Anonymous Authentication,
+the default Firestore database and Storage bucket, Cloud Messaging, and
+Cloud Functions. Enable the FCM API for the callable's runtime identity and
+grant Storage rules access to Firestore when prompted.
+
+```sh
+firebase deploy --only firestore:rules,storage,functions:requestCameraSnapshot --project YOUR_PROJECT_ID
+```
+
+Pair the apps and open the child app so it can register its FCM token. In
+the child's setup checklist, allow Camera and enable notifications for
+the camera channel. In the parent's Camera tab, request each facing,
+verify the latest photo and history, and check that a different family
+cannot read or upload a snapshot.
+
+A request captures automatically when the child dashboard is visible.
+For a background request, open Guardian from the camera notification
+within two minutes to start capture. The child can stop capture from the
+ongoing Burmese notification or the in-app status. Android 12 and later
+show a system camera indicator that apps cannot hide.
+
+Step 12 delivers snapshots. Android treats Camera as a while-in-use
+permission and restricts camera foreground services started from the
+background. High-priority FCM does not grant camera access in that context,
+regardless of the streaming transport. A continuous live stream would use
+battery and mobile data continuously while running.

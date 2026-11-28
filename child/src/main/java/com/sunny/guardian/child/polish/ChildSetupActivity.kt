@@ -28,6 +28,7 @@ import com.sunny.guardian.child.blocking.BLOCKING_CONSENT
 import com.sunny.guardian.child.blocking.isAppBlockingServiceEnabled
 import com.sunny.guardian.child.gallery.GallerySync
 import com.sunny.guardian.child.audio.AudioRequest
+import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.location.LocationForegroundService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingConfig
@@ -64,7 +65,8 @@ class ChildSetupActivity : ComponentActivity() {
             UsageTrackingConfig.NOTIFICATION_CHANNEL_ID,
             LocationForegroundService.CHANNEL_ID,
             GallerySync.CHANNEL,
-            AudioRequest.CHANNEL
+            AudioRequest.CHANNEL,
+            CameraRequest.CHANNEL
         )
         val notificationsEnabled = notifications.areNotificationsEnabled() && requiredChannels.none { id ->
             notifications.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE
@@ -104,6 +106,13 @@ class ChildSetupActivity : ComponentActivity() {
                 R.string.setup_microphone,
                 status(hasPermission(Manifest.permission.RECORD_AUDIO)),
                 R.string.setup_microphone_hint
+            ) {
+                openSettings(appSettings)
+            },
+            PermissionStep(
+                R.string.setup_camera,
+                status(hasPermission(Manifest.permission.CAMERA)),
+                R.string.setup_camera_hint
             ) {
                 openSettings(appSettings)
             },

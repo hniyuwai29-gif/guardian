@@ -29,6 +29,29 @@ service firebase.storage {
         && request.resource.contentType == "application/octet-stream";
     }
 
+    match /families/{familyId}/camera/{photoId}/{fileName} {
+      function cameraRequest() {
+        return firestore.get(/databases/(default)/documents/families/$(familyId)/cameraRequests/$(photoId)).data;
+      }
+
+      allow get: if request.auth != null
+        && fileName == "snapshot.jpg"
+        && family(familyId).get("active", true) == true
+        && family(familyId).parentUid == request.auth.uid;
+
+      allow create, update: if request.auth != null
+        && fileName == "snapshot.jpg"
+        && family(familyId).get("active", true) == true
+        && family(familyId).childDeviceId == request.auth.uid
+        && cameraRequest().childUid == request.auth.uid
+        && cameraRequest().status == "pending"
+        && request.time < cameraRequest().expiresAt
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType == "image/jpeg"
+        && request.resource.metadata.keys().hasOnly([]);
+    }
+
     match /families/{familyId}/gallery/{photoId}/{fileName} {
       allow get: if request.auth != null
         && family(familyId).parentUid == request.auth.uid;
