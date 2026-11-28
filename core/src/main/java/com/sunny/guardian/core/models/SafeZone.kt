@@ -5,10 +5,10 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.PropertyName
 
 /**
- * One parent-configured home safe zone.
+ * A parent-configured safe zone. The legacy "home" document may omit its name.
  *
  * Firestore:
- * families/{familyId}/safeZones/home
+ * families/{familyId}/safeZones/{zoneId}
  */
 @IgnoreExtraProperties
 data class SafeZone(
@@ -31,5 +31,7 @@ data class SafeZone(
 
     @get:PropertyName("updatedAt")
     @set:PropertyName("updatedAt")
-    var updatedAt: Timestamp? = null
+    var updatedAt: Timestamp? = null,
+
+    var name: String? = null
 )

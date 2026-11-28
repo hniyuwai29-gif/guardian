@@ -3,16 +3,14 @@ package com.sunny.guardian.child.location
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
 
 import androidx.core.content.ContextCompat
 
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
-
-import com.google.firebase.Timestamp
-
-import com.sunny.guardian.core.models.LocationPoint
 
 import kotlinx.coroutines.tasks.await
 
@@ -50,7 +48,7 @@ class LocationCollector(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    suspend fun getCurrentPoint(): LocationPoint? {
+    suspend fun getCurrentLocation(): Location? {
 
         if (!hasLocationPermission()) {
             throw SecurityException(
@@ -58,22 +56,17 @@ class LocationCollector(
             )
         }
 
-        val cancellationToken =
-            CancellationTokenSource()
-
-        val location = client.getCurrentLocation(
-            Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-            cancellationToken.token
-        ).await()
-
-        if (location == null) {
-            return null
+        val cancellationToken = CancellationTokenSource()
+        return try {
+            client.getCurrentLocation(
+                CurrentLocationRequest.Builder()
+                    .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                    .setMaxUpdateAgeMillis(60_000)
+                    .build(),
+                cancellationToken.token
+            ).await()
+        } finally {
+            cancellationToken.cancel()
         }
-
-        return LocationPoint(
-            lat = location.latitude,
-            lng = location.longitude,
-            timestamp = Timestamp.now()
-        )
     }
 }

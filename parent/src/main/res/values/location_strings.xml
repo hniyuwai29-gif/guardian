@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_back">နောက်သို့</string>
+    <string name="geofencing_title">ဘေးကင်းဇုန်များ</string>
+    <string name="zone_add">ဇုန်အသစ် ထည့်ရန်</string>
+    <string name="zone_edit">ပြင်ရန်</string>
+    <string name="zone_delete">ဖျက်ရန်</string>
+    <string name="zone_cancel">မလုပ်တော့ပါ</string>
+    <string name="zone_save">သိမ်းရန်</string>
+    <string name="zone_home">အိမ်</string>
+    <string name="zone_name">ဇုန်အမည်</string>
+    <string name="zone_latitude">လတ္တီတွဒ်</string>
+    <string name="zone_longitude">လောင်ဂျီတွဒ်</string>
+    <string name="zone_radius">အချင်းဝက် (မီတာ)</string>
+    <string name="zone_radius_display">အချင်းဝက် %1$s မီတာ</string>
+    <string name="zone_coordinates">လတ္တီတွဒ် %1$s၊ လောင်ဂျီတွဒ် %2$s</string>
+    <string name="zone_use_latest">ကလေး၏ နောက်ဆုံးတည်နေရာကို သုံးရန်</string>
+    <string name="zone_latest_empty">ကလေး၏ တည်နေရာ မရရှိသေးပါ။</string>
+    <string name="zone_latest_error">နောက်ဆုံးတည်နေရာ ရယူ၍ မရပါ။</string>
+    <string name="zone_empty">ဘေးကင်းဇုန် မသတ်မှတ်ရသေးပါ။</string>
+    <string name="zone_load_error">ဘေးကင်းဇုန်များ ရယူ၍ မရပါ။</string>
+    <string name="zone_invalid">စာလုံး ၈၀ အထိ ဇုန်အမည်၊ မှန်ကန်သော ကိုဩဒိနိတ်နှင့် ၅၀ မှ ၁၀,၀၀၀ မီတာအတွင်း အချင်းဝက်ကို ထည့်ပါ။</string>
+    <string name="zone_save_error">ဘေးကင်းဇုန် သိမ်းဆည်း၍ မရပါ။</string>
+    <string name="zone_delete_confirmation">“%1$s” ဇုန်ကို ဖျက်မလား။</string>
+    <string name="zone_delete_error">ဘေးကင်းဇုန် ဖျက်၍ မရပါ။</string>
+    <string name="geofence_alerts">ဇုန် ဝင်/ထွက် သတိပေးချက်များ</string>
+    <string name="geofence_sampling">တည်နေရာ မျှဝေနေချိန်တွင် ၁၅ မိနစ်ခန့်တိုင်း ဇုန် ဝင်/ထွက် စစ်ဆေးပါသည်။</string>
+    <string name="geofence_alerts_empty">ဇုန် ဝင်/ထွက် မှတ်တမ်း မရှိသေးပါ။</string>
+    <string name="geofence_alerts_error">ဇုန် သတိပေးချက်များ ရယူ၍ မရပါ။</string>
+    <string name="geofence_entered">“%1$s” ဇုန်သို့ ဝင်ရောက်ခဲ့သည်</string>
+    <string name="geofence_exited">“%1$s” ဇုန်မှ ထွက်ခွာခဲ့သည်</string>
+    <string name="route_history_title">သွားလာမှု မှတ်တမ်း</string>
+    <string name="route_history_pick_day">ရက်ရွေးရန် · %1$s</string>
+    <string name="route_history_apply_day">ရွေးရန်</string>
+    <string name="route_history_empty">ရွေးထားသောရက်အတွက် တည်နေရာမှတ်တမ်း မရှိပါ။</string>
+    <string name="route_history_error">သွားလာမှု မှတ်တမ်း ရယူ၍ မရပါ။</string>
+</resources>

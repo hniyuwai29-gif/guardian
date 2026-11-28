@@ -81,6 +81,7 @@ class LocationSharingActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissions()
+        LocationForegroundService.startIfEligible(this)
     }
 
     private fun refreshPermissions() {
@@ -323,9 +324,9 @@ fun LocationSharingScreen(
                             account.
 
                             The parent can view the latest reported
-                            location, recent location history and
-                            whether the latest reported location is
-                            inside or outside the configured home zone.
+                            location and past routes. Guardian also
+                            reports when a location update shows that
+                            you entered or left a parent-defined safe zone.
 
                             A persistent notification is displayed
                             while location sharing is active.
