@@ -58,6 +58,7 @@ import kotlinx.coroutines.CancellationException
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
+import com.sunny.guardian.child.webfilter.WebFilterMonitor
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
 import com.sunny.guardian.child.screen.ScreenCaptureService
@@ -204,6 +205,7 @@ class MainActivity : ComponentActivity() {
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
         AlertsService.startIfEligible(this)
         LocationForegroundService.startIfEligible(this)
+        WebFilterMonitor.refresh(this)
     }
 
     override fun onPostResume() {

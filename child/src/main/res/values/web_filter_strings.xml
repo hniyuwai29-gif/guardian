@@ -1,0 +1,7 @@
+<resources>
+    <string name="web_filter_title">ဝဘ်ဆိုက် ပိတ်ဆို့မှု</string>
+    <string name="web_filter_permission_action">VPN ခွင့်ပြုချက် စစ်ဆေးမည်</string>
+    <string name="web_filter_permission_hint">ပိတ်ဆို့ထားသည့် ဝဘ်ဆိုက်များကို DNS မှတစ်ဆင့် စစ်ထုတ်ရန် Guardian က VPN ချိတ်ဆက်ခွင့်ကို တစ်ကြိမ် တောင်းပါမည်။ ဝဘ်စာမျက်နှာ အကြောင်းအရာကို စစ်ဆေးခြင်း မရှိပါ။ စစ်ထုတ်နေစဉ် Android က အခြေအနေပြဘားတွင် VPN သော့ပုံကို အမြဲပြပါမည်။ Guardian ၏ အသိပေးချက်ကိုလည်း ပြသရန် အသိပေးခွင့် လိုအပ်ပါသည်။</string>
+    <string name="web_filter_permission_denied">VPN ချိတ်ဆက်ခွင့် မရသေးပါ။ ဝဘ်ဆိုက် ပိတ်ဆို့မှုကို ဖွင့်ရန် ဤနေရာမှ ထပ်ကြိုးစားနိုင်ပါသည်။</string>
+    <string name="web_filter_running">သတ်မှတ်ထားသော ဒိုမိန်းများကို DNS မှတစ်ဆင့် ပိတ်ဆို့နေသည်။</string>
+</resources>

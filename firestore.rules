@@ -124,6 +124,19 @@ service cloud.firestore {
       // Location points
       // --------------------------------
 
+      match /settings/webFilter {
+        function activeWebFilterPair() {
+          return familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        allow get: if (isParent(familyId) || isChild(familyId)) && activeWebFilterPair();
+        allow create, update: if isParent(familyId) && activeWebFilterPair()
+          && request.resource.data.keys().hasOnly(["blockedDomains", "enabled"])
+          && request.resource.data.blockedDomains is list
+          && request.resource.data.enabled is bool;
+      }
+
       match /locations/{locationId} {
 
         // Only the authorized parent can read location history.
