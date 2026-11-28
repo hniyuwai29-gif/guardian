@@ -1,0 +1,46 @@
+name: Android CI
+
+# Builds both Guardian apps in the cloud and uploads the debug APKs.
+# No google-services.json is needed to compile: the Google Services
+# Gradle plugin is only applied when the file exists (see the app
+# build.gradle.kts files). Firebase calls only run at runtime.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.13"
+
+      - name: Build parent + child debug APKs
+        run: gradle :parent:assembleDebug :child:assembleDebug --stacktrace
+
+      - name: Upload parent APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: guardian-parent-debug
+          path: parent/build/outputs/apk/debug/*.apk
+
+      - name: Upload child APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: guardian-child-debug
+          path: child/build/outputs/apk/debug/*.apk
