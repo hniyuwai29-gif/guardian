@@ -30,6 +30,7 @@ import com.sunny.guardian.child.blocking.BLOCKING_CONSENT
 import com.sunny.guardian.child.blocking.isAppBlockingServiceEnabled
 import com.sunny.guardian.child.communications.CommunicationsSync
 import com.sunny.guardian.child.gallery.GallerySync
+import com.sunny.guardian.child.imagealerts.ImageScan
 import com.sunny.guardian.child.audio.AudioRequest
 import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.screen.ScreenRequest
@@ -43,6 +44,11 @@ import com.sunny.guardian.child.webfilter.WebFilterVpnService
 
 class ChildSetupActivity : ComponentActivity() {
     private var permissions by mutableStateOf<List<PermissionStep>>(emptyList())
+
+    private val photoPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            refreshChecklist()
+        }
 
     private val communicationsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -78,6 +84,7 @@ class ChildSetupActivity : ComponentActivity() {
     private fun refreshChecklist() {
         WebFilterMonitor.refresh(this)
         CommunicationsSync.schedule(this)
+        ImageScan.schedule(this)
         val appSettings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         val usageAccess = UsageStatsCollector(this).hasUsageAccess()
         val accessibility = isAppBlockingServiceEnabled(this)
@@ -91,6 +98,7 @@ class ChildSetupActivity : ComponentActivity() {
             UsageTrackingConfig.NOTIFICATION_CHANNEL_ID,
             LocationForegroundService.CHANNEL_ID,
             GallerySync.CHANNEL,
+            ImageScan.CHANNEL,
             AudioRequest.CHANNEL,
             CameraRequest.CHANNEL,
             ScreenRequest.CHANNEL,
@@ -145,9 +153,19 @@ class ChildSetupActivity : ComponentActivity() {
                 } else {
                     status(GallerySync.hasMediaAccess(this))
                 },
-                if (Build.VERSION.SDK_INT >= 34) R.string.setup_photos_hint else R.string.setup_photos_legacy_hint
+                if (Build.VERSION.SDK_INT >= 34) R.string.setup_photos_hint else R.string.setup_photos_legacy_hint,
+                R.string.image_scan_photo_permission
             ) {
-                openSettings(appSettings)
+                if (hasPermission(GallerySync.mediaPermission) ||
+                    (!GallerySync.hasMediaAccess(this) &&
+                        !shouldShowRequestPermissionRationale(GallerySync.mediaPermission) &&
+                        FamilyPreferences.preferences(this).getBoolean(PHOTO_PERMISSION_REQUESTED, false))
+                ) {
+                    openSettings(appSettings)
+                } else {
+                    FamilyPreferences.preferences(this).edit().putBoolean(PHOTO_PERMISSION_REQUESTED, true).apply()
+                    photoPermission.launch(GallerySync.mediaPermissions())
+                }
             },
             PermissionStep(
                 R.string.setup_microphone,
@@ -229,6 +247,8 @@ class ChildSetupActivity : ComponentActivity() {
     private fun status(granted: Boolean): Int =
         if (granted) R.string.setup_granted else R.string.setup_missing
 }
+
+private const val PHOTO_PERMISSION_REQUESTED = "photo_permission_requested"
 
 private data class PermissionStep(
     val title: Int,

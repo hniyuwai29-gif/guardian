@@ -1,6 +1,7 @@
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
+const {onDocumentCreated} = require("firebase-functions/v2/firestore");
 const {HttpsError, onCall} = require("firebase-functions/v2/https");
 
 initializeApp();
@@ -189,4 +190,30 @@ exports.requestCameraSnapshot = onCall(async (request) => {
     throw error;
   }
   return {photoId: snapshot.id};
+});
+
+
+exports.notifyParentOfImageAlert = onDocumentCreated({
+  document: "families/{familyId}/imageAlerts/{alertId}",
+  retry: true,
+}, async (event) => {
+  const {familyId, alertId} = event.params;
+  const familyRef = getFirestore().collection("families").doc(familyId);
+  const [familySnapshot, registration] = await Promise.all([
+    familyRef.get(),
+    familyRef.collection("imageAlertMessaging").doc("parent").get(),
+  ]);
+  const family = familySnapshot.data();
+  const token = registration.get("token");
+  if (!family?.childDeviceId || (family.active !== undefined && family.active !== true) || !token) return;
+
+  try {
+    await getMessaging().send({
+      token,
+      data: {type: "image_alert", familyId, alertId},
+      android: {priority: "high", ttl: 24 * 60 * 60 * 1000},
+    });
+  } catch (error) {
+    if (error.code !== "messaging/registration-token-not-registered") throw error;
+  }
 });

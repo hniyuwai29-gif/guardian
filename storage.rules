@@ -72,6 +72,26 @@ service firebase.storage {
         && request.resource.metadata.keys().hasOnly([]);
     }
 
+    match /families/{familyId}/imageAlerts/{alertId}/{fileName} {
+      function activePair() {
+        let member = family(familyId);
+        return member.get("active", true) == true && member.childDeviceId != "";
+      }
+
+      allow get: if request.auth != null && fileName == "thumbnail.jpg" && activePair()
+        && family(familyId).parentUid == request.auth.uid
+        && firestore.exists(/databases/(default)/documents/families/$(familyId)/imageAlerts/$(alertId));
+
+      // Permit retries until the alert exists, then keep its thumbnail immutable.
+      allow create, update: if request.auth != null && fileName == "thumbnail.jpg" && activePair()
+        && family(familyId).childDeviceId == request.auth.uid
+        && alertId.matches("[0-9]{1,19}_[0-9]{1,19}")
+        && !firestore.exists(/databases/(default)/documents/families/$(familyId)/imageAlerts/$(alertId))
+        && request.resource.contentType == "image/jpeg"
+        && request.resource.size > 0 && request.resource.size <= 128 * 1024
+        && request.resource.metadata.keys().hasOnly([]);
+    }
+
     match /families/{familyId}/gallery/{photoId}/{fileName} {
       allow get: if request.auth != null
         && family(familyId).parentUid == request.auth.uid;

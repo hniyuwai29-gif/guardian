@@ -69,6 +69,7 @@ import com.sunny.guardian.child.audio.AudioCaptureService
 import com.sunny.guardian.child.audio.AudioRequestActivity
 import com.sunny.guardian.child.communications.CommunicationsSync
 import com.sunny.guardian.child.gallery.GallerySyncPanel
+import com.sunny.guardian.child.imagealerts.ImageScan
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.alerts.AlertsService
 import com.sunny.guardian.child.location.LocationForegroundService
@@ -204,6 +205,7 @@ class MainActivity : ComponentActivity() {
 
         // Reload local pairing state.
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
+        ImageScan.schedule(this)
         CommunicationsSync.schedule(this)
         AlertsService.startIfEligible(this)
         LocationForegroundService.startIfEligible(this)
@@ -308,6 +310,7 @@ class MainActivity : ComponentActivity() {
 
                 LockTokenUploadWorker.enqueue(this@MainActivity)
                 pairedFamilyId = familyId
+                ImageScan.schedule(this@MainActivity)
                 CommunicationsSync.schedule(this@MainActivity)
                 AlertsService.startIfEligible(this@MainActivity)
                 pendingFamilyId = null

@@ -1,0 +1,13 @@
+<resources>
+    <string name="image_alerts_title">ဓာတ်ပုံ သတိပေးချက်များ</string>
+    <string name="image_alerts_loading">သတိပေးချက်များ ဖွင့်နေသည်</string>
+    <string name="image_alerts_empty">စစ်ဆေးရန် အမှတ်အသားပြုထားသော ဓာတ်ပုံ မရှိသေးပါ</string>
+    <string name="image_alerts_error">ဓာတ်ပုံ သတိပေးချက်များကို ဖွင့်၍မရပါ</string>
+    <string name="image_alerts_retry">ထပ်ကြိုးစားပါ</string>
+    <string name="image_alerts_swimwear">ရေကူးဝတ်စုံ ဖြစ်နိုင်သည်</string>
+    <string name="image_alerts_reason">အကြောင်းရင်း — %1$s</string>
+    <string name="image_alerts_time">ရိုက်ကူးချိန် — %1$s</string>
+    <string name="image_alerts_thumbnail">စစ်ဆေးရန် ဓာတ်ပုံပုံသေး</string>
+    <string name="image_alerts_enable_notifications">အကြောင်းကြားချက်များ ဖွင့်ရန်</string>
+    <string name="image_alerts_notification">စစ်ဆေးရန် ဓာတ်ပုံအသစ် ရှိပါသည်</string>
+</resources>
