@@ -143,6 +143,12 @@ guided setup explains the per-session Android prompt and links to sharing
 status. Guardian only passes fresh consent in memory to its foreground
 service. See the [Android MediaProjection guidance](https://developer.android.com/media/grow/media-projection#user-consent).
 
+A standalone probe targeting SDK 36 on an Android 14 emulator confirmed the
+no-tap behavior without Firebase. Android raised a `SecurityException` when
+the probe tried to start a mediaProjection foreground service without
+consent. After the Android consent prompt opened, `dumpsys media_projection`
+still reported no active projection while the prompt was awaiting input.
+
 The screen stream sends downscaled JPEG frames (up to 640 pixels on the
 longer side) through authenticated Firebase Storage. Firestore publishes the
 latest complete frame. The viewer skips intermediate frames if it falls
