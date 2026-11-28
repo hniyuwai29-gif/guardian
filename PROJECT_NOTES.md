@@ -89,7 +89,12 @@ User then said to use the best/highest version: Kotlin 2.4.0 -> 2.4.21
 (highest STABLE, verified 2026-11-28 — 2.5.0 is still pre-release RC2,
 GA planned Dec 2026), pushed 21:57. Push helper now skips unchanged files
 (git blob SHA compare) so one push triggers one CI run instead of 46.
-New build running; result pending.) → 7 App Blocking →
+That 2.4.21 build FAILED 22:03: Kotlin 2.4 makes the old
+`kotlinOptions { jvmTarget = "17" }` an ERROR, not a warning —
+"Script compilation error" at child/build.gradle.kts:32. FIX 22:08:
+migrated all 3 modules (core, parent, child) to
+`kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }`,
+pushed; new build running, result pending.) → 7 App Blocking →
 8 Downtime + Limits → 9 Polish + Play Policy → 10 Test + Release.
 
 ## Code audit 2026-11-28 20:22 (steps 1–4, at user's request — "error မပါအောင်")
