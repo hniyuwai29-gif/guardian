@@ -39,6 +39,7 @@ import com.sunny.guardian.parent.alerts.AlertsScreen
 import com.sunny.guardian.parent.notifications.NotificationsScreen
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.webfilter.WebFilterScreen
+import com.sunny.guardian.parent.communications.CommunicationsScreen
 import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
@@ -128,6 +129,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 8 },
                                 text = { Text(stringResource(R.string.web_filter_title)) }
                             )
+                            Tab(
+                                selected = selectedTab == 9,
+                                onClick = { selectedTab = 9 },
+                                text = { Text(stringResource(R.string.communications_tab)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
@@ -139,6 +145,7 @@ class MainActivity : ComponentActivity() {
                                 6 -> AlertsScreen(familyId)
                                 7 -> SosHistory(sosAlerts)
                                 8 -> WebFilterScreen(familyId)
+                                9 -> CommunicationsScreen(familyId)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }

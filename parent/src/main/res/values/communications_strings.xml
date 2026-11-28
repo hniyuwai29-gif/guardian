@@ -1,0 +1,21 @@
+<resources>
+    <string name="communications_tab">ဖုန်းခေါ်ဆိုမှုနှင့် SMS</string>
+    <string name="communications_calls">ဖုန်းခေါ်ဆိုမှု</string>
+    <string name="communications_sms">SMS စာတိုများ</string>
+    <string name="communications_incoming">အဝင်ခေါ်ဆိုမှု</string>
+    <string name="communications_outgoing">အထွက်ခေါ်ဆိုမှု</string>
+    <string name="communications_missed">လွတ်သွားသော ခေါ်ဆိုမှု</string>
+    <string name="communications_rejected">ငြင်းပယ်ခဲ့သော ခေါ်ဆိုမှု</string>
+    <string name="communications_blocked">ပိတ်ဆို့ထားသော ခေါ်ဆိုမှု</string>
+    <string name="communications_voicemail">အသံစာတို</string>
+    <string name="communications_external">အခြားစက်ဖြင့် ဖြေဆိုခဲ့သည်</string>
+    <string name="communications_other">အခြား ခေါ်ဆိုမှု</string>
+    <string name="communications_sent">ပေးပို့ထားသည်</string>
+    <string name="communications_received">လက်ခံရရှိသည်</string>
+    <string name="communications_duration">ကြာချိန် %1$d စက္ကန့်</string>
+    <string name="communications_unknown_address">မသိသော နံပါတ်</string>
+    <string name="communications_loading">မှတ်တမ်းများ ရယူနေသည်…</string>
+    <string name="communications_error">မှတ်တမ်းများ ရယူ၍ မရပါ။</string>
+    <string name="communications_calls_empty">ခေါ်ဆိုမှုမှတ်တမ်း မရှိသေးပါ။</string>
+    <string name="communications_sms_empty">SMS မှတ်တမ်း မရှိသေးပါ။</string>
+</resources>

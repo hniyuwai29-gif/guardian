@@ -67,6 +67,7 @@ import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.camera.CameraSnapshotService
 import com.sunny.guardian.child.audio.AudioCaptureService
 import com.sunny.guardian.child.audio.AudioRequestActivity
+import com.sunny.guardian.child.communications.CommunicationsSync
 import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.alerts.AlertsService
@@ -203,6 +204,7 @@ class MainActivity : ComponentActivity() {
 
         // Reload local pairing state.
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
+        CommunicationsSync.schedule(this)
         AlertsService.startIfEligible(this)
         LocationForegroundService.startIfEligible(this)
         WebFilterMonitor.refresh(this)
@@ -306,6 +308,7 @@ class MainActivity : ComponentActivity() {
 
                 LockTokenUploadWorker.enqueue(this@MainActivity)
                 pairedFamilyId = familyId
+                CommunicationsSync.schedule(this@MainActivity)
                 AlertsService.startIfEligible(this@MainActivity)
                 pendingFamilyId = null
 
