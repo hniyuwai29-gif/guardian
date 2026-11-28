@@ -62,8 +62,13 @@
     <application
         android:allowBackup="true"
         android:label="@string/app_name"
+        android:icon="@mipmap/ic_wifi_launcher"
+        android:roundIcon="@mipmap/ic_wifi_launcher"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
+
+        <activity android:name=".polish.ChildSetupActivity" android:exported="false" />
+        <activity android:name=".polish.TransparencyActivity" android:exported="false" />
 
         <activity
             android:name=".blocking.AppBlockingGuideActivity"

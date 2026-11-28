@@ -162,8 +162,7 @@ fun LocationDashboardScreen(
             } catch (exception: Exception) {
 
                 errorMessage =
-                    exception.localizedMessage
-                        ?: "Unable to load location data"
+                    "တည်နေရာ အချက်အလက် ရယူ၍ မရပါ။"
 
             } finally {
 
@@ -377,7 +376,7 @@ fun LocationDashboardScreen(
                                 distanceFromHome == null -> {
 
                                     Text(
-                                        text = "Safe Zone status unavailable"
+                                        text = "လုံခြုံရေး နယ်မြေ အခြေအနေကို မသိရသေးပါ။"
                                     )
                                 }
 
@@ -505,8 +504,7 @@ fun LocationDashboardScreen(
                                     } catch (exception: Exception) {
 
                                         saveMessage =
-                                            exception.localizedMessage
-                                                ?: "Invalid Safe Zone values"
+                                            "လုံခြုံရေး နယ်မြေကို သိမ်းဆည်း၍ မရပါ။ ထည့်ထားသော အချက်အလက်များကို စစ်ပြီး ပြန်စမ်းပါ။"
                                     }
                                 }
                             },
