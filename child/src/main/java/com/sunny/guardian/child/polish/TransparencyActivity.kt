@@ -52,6 +52,9 @@ class TransparencyActivity : ComponentActivity() {
                 PolishCard(R.string.notification_sync_title) {
                     Text(stringResource(R.string.transparency_notification_sync))
                 }
+                PolishCard(R.string.sos_button) {
+                    Text(stringResource(R.string.sos_transparency))
+                }
                 PolishCard(R.string.alerts_title) {
                     Text(stringResource(R.string.alerts_transparency))
                     Text(stringResource(R.string.alerts_notification_required))

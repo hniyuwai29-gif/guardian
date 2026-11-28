@@ -32,6 +32,9 @@ import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.audio.AudioScreen
 import com.sunny.guardian.parent.camera.CameraScreen
 import com.sunny.guardian.parent.screen.ScreenView
+import com.sunny.guardian.parent.sos.SosBanner
+import com.sunny.guardian.parent.sos.SosHistory
+import com.sunny.guardian.parent.sos.rememberSosAlerts
 import com.sunny.guardian.parent.alerts.AlertsScreen
 import com.sunny.guardian.parent.notifications.NotificationsScreen
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
@@ -73,7 +76,11 @@ class MainActivity : ComponentActivity() {
                 } else {
 
                     var selectedTab by rememberSaveable(familyId) { mutableIntStateOf(0) }
+                    val sosAlerts = rememberSosAlerts(familyId)
                     Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                        if (selectedTab != 7) {
+                            SosBanner(sosAlerts, onOpenHistory = { selectedTab = 7 })
+                        }
                         PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
                             Tab(
                                 selected = selectedTab == 0,
@@ -110,6 +117,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 6 },
                                 text = { Text(stringResource(R.string.alerts_tab)) }
                             )
+                            Tab(
+                                selected = selectedTab == 7,
+                                onClick = { selectedTab = 7 },
+                                text = { Text(stringResource(R.string.sos_tab)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
@@ -119,6 +131,7 @@ class MainActivity : ComponentActivity() {
                                 4 -> ScreenView(familyId)
                                 5 -> NotificationsScreen(familyId)
                                 6 -> AlertsScreen(familyId)
+                                7 -> SosHistory(sosAlerts)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }

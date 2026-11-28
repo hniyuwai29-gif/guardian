@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sos_tab">SOS</string>
+    <string name="sos_alert_title">SOS — ကလေး အကူအညီတောင်းထားသည်</string>
+    <string name="sos_coordinates">တည်နေရာ (လတ္တီတွဒ်၊ လောင်ဂျီတွဒ်) %1$.5f၊ %2$.5f</string>
+    <string name="sos_no_location">တည်နေရာ မရရှိပါ။</string>
+    <string name="sos_loading">SOS သတိပေးချက်များ ဖတ်နေသည်…</string>
+    <string name="sos_empty">SOS သတိပေးချက် မရှိသေးပါ။</string>
+    <string name="sos_error">SOS သတိပေးချက်များ ရယူ၍ မရပါ။</string>
+</resources>
