@@ -1,10 +1,13 @@
 package com.sunny.guardian.child.blocking
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -14,8 +17,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.locking.DailyAppUsage
+import com.sunny.guardian.child.locking.MANUAL_LOCK_FAMILY
+import com.sunny.guardian.child.locking.MANUAL_LOCK_UNTIL
+import com.sunny.guardian.child.locking.isActiveAt
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.firebase.RuleRepository
+import com.sunny.guardian.core.models.Rule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +33,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZonedDateTime
 
 internal const val BLOCKING_CONSENT = "app_blocking_consent"
 
@@ -37,13 +48,20 @@ class AppBlockingService : AccessibilityService() {
     private val homeIntent get() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     private var familyId: String? = null
     private var ruleJob: Job? = null
-    private var blockedApps = emptySet<String>()
+    private var policyJob: Job? = null
+    private var rule: Rule? = null
+    private var usageDate: LocalDate? = null
+    private var usageMillis = 0L
+    private var phoneLocked = false
+    private val dailyUsage by lazy { DailyAppUsage(this) { !isExemptFromPhoneLock(it) } }
     private var foregroundPackage: String? = null
     private var lockScreen: View? = null
+    private var lockTitle: TextView? = null
     private var dismissJob: Job? = null
 
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         observePairedFamily()
+        enforceRule()
     }
 
     override fun onServiceConnected() {
@@ -58,7 +76,11 @@ class AppBlockingService : AccessibilityService() {
         if (familyId == pairedId) return
 
         ruleJob?.cancel()
-        blockedApps = emptySet()
+        policyJob?.cancel()
+        rule = null
+        usageDate = null
+        usageMillis = 0
+        phoneLocked = false
         dismissLockScreen()
         familyId = pairedId
         if (pairedId == null) {
@@ -66,13 +88,14 @@ class AppBlockingService : AccessibilityService() {
             return
         }
 
+        refreshPolicy()
         ruleJob = scope.launch {
             while (isActive) {
                 try {
                     PairingRepository().ensureAnonymousSignIn()
                     RuleRepository().ruleUpdates(pairedId).collect { rule ->
-                        blockedApps = rule?.blockedApps.orEmpty().toSet()
-                        enforceRule()
+                        this@AppBlockingService.rule = rule
+                        refreshPolicy()
                     }
                 } catch (exception: CancellationException) {
                     throw exception
@@ -87,21 +110,91 @@ class AppBlockingService : AccessibilityService() {
         if (familyId == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             return
         }
-        foregroundPackage = event.packageName?.toString() ?: return
+        val app = event.packageName?.toString() ?: return
+        if (app == packageName && lockScreen != null &&
+            event.className?.startsWith("$packageName.") != true
+        ) return
+        foregroundPackage = app
         enforceRule()
     }
 
-    private fun enforceRule() {
-        val app = foregroundPackage ?: return
-        if (app !in blockedApps || app == packageName || app in SYSTEM_PACKAGES) {
-            return
-        }
-        val homeApps = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-        if (homeApps.any { it.activityInfo.packageName == app }) return
+    private fun refreshPolicy() {
+        policyJob?.cancel()
+        enforceRule()
+        policyJob = scope.launch {
+            while (isActive) {
+                val now = ZonedDateTime.now()
+                if ((rule?.dailyLimitMinutes ?: 0) > 0) {
+                    val measuredUsage = withContext(Dispatchers.IO) {
+                        try {
+                            dailyUsage.millisecondsAt(now)
+                        } catch (_: SecurityException) {
+                            0L
+                        }
+                    }
+                    if (measuredUsage != null) {
+                        usageMillis = measuredUsage
+                        usageDate = now.toLocalDate()
+                    }
+                }
 
-        showLockScreen()
-        goHome()
+                if (phoneLocked != isPhoneLocked(ZonedDateTime.now())) enforceRule()
+                delay(5_000)
+            }
+        }
     }
+
+    private fun isPhoneLocked(now: ZonedDateTime): Boolean {
+        val limit = rule?.dailyLimitMinutes ?: 0
+        val reachedLimit = limit > 0 && usageDate == now.toLocalDate() &&
+            usageMillis >= limit * 60_000L
+        val manual = preferences.getString(MANUAL_LOCK_FAMILY, null) == familyId &&
+            preferences.getLong(MANUAL_LOCK_UNTIL, 0) > now.toInstant().toEpochMilli()
+        return familyId != null && (manual || reachedLimit ||
+            rule?.downtimeSchedule?.isActiveAt(now.toLocalTime()) == true)
+    }
+
+    private fun enforceRule() {
+        val locked = isPhoneLocked(ZonedDateTime.now())
+        val justLocked = locked && !phoneLocked
+        if (locked != phoneLocked) dismissLockScreen()
+        phoneLocked = locked
+
+        val app = foregroundPackage
+        if (app != null && app !in SYSTEM_PACKAGES) {
+            val blockPhone = locked && !isExemptFromPhoneLock(app)
+            val blockApp = app != packageName && app in rule?.blockedApps.orEmpty() && !isHomeApp(app)
+            if (blockPhone || blockApp) {
+                showLockScreen(if (blockPhone) R.string.phone_time_up else R.string.app_blocking_locked)
+                goHome()
+                return
+            }
+        }
+
+        if (justLocked &&
+            getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        ) {
+            showLockScreen(R.string.phone_time_up)
+        }
+    }
+
+    private fun isHomeApp(app: String): Boolean =
+        packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .any { it.activityInfo.packageName == app }
+
+    private fun isExemptFromPhoneLock(app: String): Boolean =
+        app in SYSTEM_PACKAGES || isSystemApp(app) ||
+            packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName == app
+
+    private fun isSystemApp(app: String): Boolean =
+        try {
+            val flags = packageManager.getApplicationInfo(app, 0).flags
+            flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
 
     private fun goHome() {
         if (!performGlobalAction(GLOBAL_ACTION_HOME)) {
@@ -109,7 +202,7 @@ class AppBlockingService : AccessibilityService() {
         }
     }
 
-    private fun showLockScreen() {
+    private fun showLockScreen(title: Int) {
         if (lockScreen == null) {
             val inset = (24 * resources.displayMetrics.density).toInt()
             val view = LinearLayout(this).apply {
@@ -118,11 +211,12 @@ class AppBlockingService : AccessibilityService() {
                 setPadding(inset, inset, inset, inset)
                 setBackgroundColor(0xFFF7F7FF.toInt())
                 addView(TextView(context).apply {
-                    setText(R.string.app_blocking_locked)
+                    setText(title)
                     textSize = 24f
                     gravity = Gravity.CENTER
                     setTextColor(0xFF202124.toInt())
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+                    lockTitle = this
                 })
                 addView(Button(context).apply {
                     setText(R.string.app_blocking_go_home)
@@ -143,10 +237,12 @@ class AppBlockingService : AccessibilityService() {
                 windowManager.addView(view, params)
                 lockScreen = view
             } catch (_: WindowManager.BadTokenException) {
+                lockTitle = null
                 return
             }
         }
 
+        if (lockTitle?.text != getText(title)) lockTitle?.setText(title)
         dismissJob?.cancel()
         dismissJob = scope.launch {
             delay(3_000)
@@ -159,6 +255,7 @@ class AppBlockingService : AccessibilityService() {
         dismissJob = null
         lockScreen?.let(windowManager::removeViewImmediate)
         lockScreen = null
+        lockTitle = null
     }
 
     override fun onInterrupt() {

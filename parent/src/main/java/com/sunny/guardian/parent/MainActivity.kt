@@ -2,6 +2,7 @@ package com.sunny.guardian.parent
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,19 +19,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
 import com.sunny.guardian.parent.usage.UsageReportRepository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 class MainActivity : ComponentActivity() {
 
@@ -250,6 +257,8 @@ fun UsageDashboardScreen(
         ) {
             Text("ပိတ်ဆို့မည့် အက်ပ်များ")
         }
+
+        LockNowButton(familyId)
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -567,4 +576,41 @@ fun shortAppName(packageName: String): String {
         .ifBlank {
             packageName.take(10)
         }
+}
+
+@Composable
+private fun LockNowButton(familyId: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sending by remember(familyId) { mutableStateOf(false) }
+
+    Button(
+        enabled = !sending,
+        onClick = {
+            sending = true
+            scope.launch {
+                val message = try {
+                    PairingRepository().ensureAnonymousSignIn()
+                    FirebaseFunctions.getInstance().getHttpsCallable("lockChildNow")
+                        .call(mapOf("familyId" to familyId)).await()
+                    R.string.lock_now_sent
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: FirebaseFunctionsException) {
+                    if (exception.code == FirebaseFunctionsException.Code.FAILED_PRECONDITION) {
+                        R.string.lock_now_child_unavailable
+                    } else {
+                        R.string.lock_now_failed
+                    }
+                } catch (_: Exception) {
+                    R.string.lock_now_failed
+                } finally {
+                    sending = false
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    ) {
+        Text(stringResource(R.string.lock_now))
+    }
 }

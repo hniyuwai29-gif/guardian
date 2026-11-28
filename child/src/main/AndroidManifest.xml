@@ -5,6 +5,9 @@
     <uses-permission
         android:name="android.permission.INTERNET" />
 
+    <!-- Identify system apps so the accessibility lock can leave them accessible. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <!-- QR scanning -->
     <uses-permission
         android:name="android.permission.CAMERA" />
@@ -93,6 +96,14 @@
             android:name=".location.LocationSharingActivity"
             android:exported="false"
             android:label="Location Sharing" />
+
+        <service
+            android:name=".locking.GuardianMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Existing usage tracking service -->
         <service

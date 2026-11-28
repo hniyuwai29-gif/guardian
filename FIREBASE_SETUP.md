@@ -108,3 +108,17 @@ Add these entries to .gitignore:
 
 parent/google-services.json
 child/google-services.json
+
+## Step 8 — Deploy Lock now
+
+Enable the Anonymous sign-in provider in Firebase Authentication and create the default Firestore database. Enable the Firebase Cloud Messaging API. Deploy the repository rules and callable Cloud Function using a Firebase project on the Blaze plan:
+
+```sh
+firebase deploy --only firestore:rules,functions:lockChildNow --project YOUR_PROJECT_ID
+```
+
+The default function region is `us-central1`, which the parent app uses. The Cloud Function uses the project's runtime identity to send FCM messages. If using a custom runtime service account, grant it permission to send FCM messages in the project.
+
+Add the real per-app `google-services.json` files described above, rebuild and install both apps, pair them, and open Guardian on the child once so it can register its FCM token. Enable the child Accessibility service, accept Guardian's app-blocking disclosure, and grant Usage Access for the daily app limit.
+
+The daily limit counts foreground time in non-system apps from local midnight. A zero limit disables it. Downtime starts inclusively and ends exclusively in the child's local time, including overnight schedules. Equal start and end times define an empty interval. Configure both settings through the existing `families/{familyId}/rules/current` fields. A manual lock lasts until the next local midnight. Undelivered FCM lock commands expire after five minutes. The parent confirmation means FCM accepted the send. Verify enforcement on the paired child device after deployment.
