@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -84,9 +83,7 @@ class AudioCaptureService : Service() {
         }
         job = CoroutineScope(Dispatchers.Main).launch {
             try {
-                withTimeoutOrNull((request.expiresAt - System.currentTimeMillis()).coerceIn(0, AudioSessions.SESSION_MILLIS)) {
-                    stream(request)
-                }
+                stream(request)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -105,8 +102,7 @@ class AudioCaptureService : Service() {
         val childUid = FirebaseServices.auth.currentUser?.uid ?: return@coroutineScope
         if (snapshot.getString("sessionId") != request.sessionId ||
             snapshot.getString("childUid") != childUid ||
-            snapshot.getString("phase") != "requested" ||
-            snapshot.getTimestamp("expiresAt")?.toDate()?.time != request.expiresAt
+            snapshot.getString("phase") != "requested"
         ) return@coroutineScope
 
         val scope = this
@@ -132,7 +128,7 @@ class AudioCaptureService : Service() {
                 }
             }
             try {
-                var sequence = 0
+                var sequence = 0L
                 for (bytes in chunks) {
                     withTimeout(5_000) {
                         val upload = AudioSessions.chunk(request.familyId, request.sessionId, sequence)
@@ -181,7 +177,7 @@ class AudioCaptureService : Service() {
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
 
             val frame = ShortArray(rate / 10)
-            repeat(60) {
+            while (true) {
                 val bytes = ByteBuffer.allocate(AudioSessions.CHUNK_BYTES).order(ByteOrder.LITTLE_ENDIAN)
                 while (bytes.hasRemaining()) {
                     coroutineContext.ensureActive()

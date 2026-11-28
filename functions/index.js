@@ -46,7 +46,8 @@ exports.lockChildNow = onCall(async (request) => {
   return {accepted: true};
 });
 
-const AUDIO_SESSION_MS = 60_000;
+// FCM delivery retention only. The Firestore session remains open until stopped.
+const AUDIO_NOTIFICATION_TTL_MS = 5 * 60 * 1000;
 
 function audioRefs(request) {
   if (!request.auth) {
@@ -76,7 +77,7 @@ async function stopAudioSession(request, refs) {
 
 exports.openAudioSession = onCall(async (request) => {
   const refs = audioRefs(request);
-  const {token, expiresAt} = await getFirestore().runTransaction(async (tx) => {
+  const token = await getFirestore().runTransaction(async (tx) => {
     const family = (await tx.get(refs.family)).data();
     if (family?.parentUid !== request.auth.uid) {
       throw new HttpsError("permission-denied", "Only the paired parent can request audio.");
@@ -85,7 +86,7 @@ exports.openAudioSession = onCall(async (request) => {
       throw new HttpsError("failed-precondition", "No active child pairing.");
     }
     const current = (await tx.get(refs.session)).data();
-    if (current && current.phase !== "ended" && current.expiresAt.toMillis() > Date.now()) {
+    if (current && current.phase !== "ended" && current.childUid === family.childDeviceId) {
       throw new HttpsError("already-exists", "A listen session is already open.");
     }
     const registration = await tx.get(refs.family.collection("messaging").doc(family.childDeviceId));
@@ -93,15 +94,13 @@ exports.openAudioSession = onCall(async (request) => {
     if (!token) {
       throw new HttpsError("failed-precondition", "The child has no messaging token.");
     }
-    const expiresAt = Date.now() + AUDIO_SESSION_MS;
     tx.set(refs.session, {
       sessionId: refs.sessionId,
       childUid: family.childDeviceId,
       phase: "requested",
       latest: -1,
-      expiresAt: new Date(expiresAt),
     });
-    return {token, expiresAt};
+    return token;
   });
 
   try {
@@ -111,9 +110,8 @@ exports.openAudioSession = onCall(async (request) => {
         command: "audio_request",
         familyId: refs.familyId,
         sessionId: refs.sessionId,
-        expiresAt: String(expiresAt),
       },
-      android: {priority: "high", ttl: AUDIO_SESSION_MS},
+      android: {priority: "high", ttl: AUDIO_NOTIFICATION_TTL_MS},
     });
   } catch (error) {
     await stopAudioSession(request, refs);
@@ -123,7 +121,7 @@ exports.openAudioSession = onCall(async (request) => {
     throw error;
   }
 
-  return {expiresAt};
+  return {opened: true};
 });
 
 exports.closeAudioSession = onCall(async (request) => {

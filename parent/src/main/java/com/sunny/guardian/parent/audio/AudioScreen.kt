@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -49,7 +50,22 @@ import java.util.UUID
 internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
     val scope = rememberCoroutineScope()
     val session = remember { AudioScreenSession() }
+    var openSessionId by remember(familyId) { mutableStateOf<String?>(null) }
     var status by remember { mutableIntStateOf(R.string.audio_ready) }
+
+    DisposableEffect(familyId) {
+        val registration = AudioSessions.current(familyId)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                if (error != null) {
+                    openSessionId = null
+                } else if (snapshot != null && !snapshot.metadata.isFromCache) {
+                    val phase = snapshot.getString("phase")
+                    openSessionId = snapshot.getString("sessionId")
+                        ?.takeIf { phase == "requested" || phase == "live" }
+                }
+            }
+        onDispose { registration.remove() }
+    }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -67,13 +83,25 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
         Text(stringResource(R.string.audio_description))
         Text(stringResource(status))
         val running = status == R.string.audio_waiting || status == R.string.audio_playing
+        val existingSession = openSessionId
         Button(
             onClick = {
                 if (session.job?.isActive == true) {
-                    session.job?.cancel()
+                    if (running) session.job?.cancel()
                 } else {
                     if (session.job?.isCompleted == false) return@Button
                     session.job = scope.launch {
+                        if (existingSession != null) {
+                            try {
+                                closeSession(mapOf("familyId" to familyId, "sessionId" to existingSession))
+                                status = R.string.audio_ended
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                status = R.string.audio_error
+                            }
+                            return@launch
+                        }
                         status = R.string.audio_waiting
                         try {
                             listen(familyId) { status = R.string.audio_playing }
@@ -88,14 +116,14 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
                 }
             }
         ) {
-            Text(stringResource(if (running) R.string.audio_stop else R.string.audio_request))
+            Text(stringResource(if (running || existingSession != null) R.string.audio_stop else R.string.audio_request))
         }
     }
 }
 
 private class AudioScreenSession(var job: Job? = null)
 
-private data class LiveState(val phase: String, val latest: Int)
+private data class LiveState(val phase: String, val latest: Long)
 
 private suspend fun listen(familyId: String, onPlaying: () -> Unit) {
     val sessionId = UUID.randomUUID().toString().replace("-", "")
@@ -104,11 +132,8 @@ private suspend fun listen(familyId: String, onPlaying: () -> Unit) {
     val open = functions.getHttpsCallable("openAudioSession")
         .withTimeout(12, java.util.concurrent.TimeUnit.SECONDS).call(payload)
     try {
-        val result = open.await().data as? Map<*, *>
-        val expiresAt = (result?.get("expiresAt") as? Number)?.toLong() ?: error("Missing session expiry")
-        withTimeoutOrNull((expiresAt - System.currentTimeMillis()).coerceIn(0, AudioSessions.SESSION_MILLIS)) {
-            playSession(familyId, sessionId, onPlaying)
-        }
+        open.await()
+        playSession(familyId, sessionId, onPlaying)
     } finally {
         withContext(NonCancellable) {
             try {
@@ -116,17 +141,22 @@ private suspend fun listen(familyId: String, onPlaying: () -> Unit) {
                 if (!open.isComplete) withTimeoutOrNull(12_500) { open.await() }
             } finally {
                 try {
-                    withTimeoutOrNull(5_000) { functions.getHttpsCallable("closeAudioSession").call(payload).await() }
+                    closeSession(payload)
                 } catch (error: Exception) {
-                    android.util.Log.d("GuardianAudio", "Remote stop failed; session expires automatically", error)
+                    android.util.Log.d("GuardianAudio", "Remote stop failed", error)
                 }
             }
         }
     }
 }
 
+private suspend fun closeSession(payload: Map<String, String>) {
+    FirebaseServices.functions.getHttpsCallable("closeAudioSession")
+        .withTimeout(5, java.util.concurrent.TimeUnit.SECONDS).call(payload).await()
+}
+
 private suspend fun playSession(familyId: String, sessionId: String, onPlaying: () -> Unit) = coroutineScope {
-    val latest = MutableStateFlow<Int?>(null)
+    val latest = MutableStateFlow<Long?>(null)
     val monitor = launch {
         sessionUpdates(familyId, sessionId).takeWhile { it.phase != "ended" }.collect {
             if (it.phase == "live" && it.latest >= 0) latest.value = it.latest
@@ -138,7 +168,7 @@ private suspend fun playSession(familyId: String, sessionId: String, onPlaying: 
         try {
             check(track.state == AudioTrack.STATE_INITIALIZED)
             track.play()
-            var next = 0
+            var next = 0L
             while (true) {
                 ensureActive()
                 val newest = latest.filterNotNull().first { it >= next }
@@ -178,7 +208,7 @@ private fun sessionUpdates(familyId: String, sessionId: String) = callbackFlow {
                 if (snapshot.getString("sessionId") != sessionId) {
                     trySend(LiveState("ended", -1))
                 } else {
-                    trySend(LiveState(snapshot.getString("phase").orEmpty(), snapshot.getLong("latest")?.toInt() ?: -1))
+                    trySend(LiveState(snapshot.getString("phase").orEmpty(), snapshot.getLong("latest") ?: -1))
                 }
             }
         }

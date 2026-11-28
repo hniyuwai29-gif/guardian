@@ -10,7 +10,7 @@
     <string name="lock_now_failed">လော့ခ်ချရန် အမိန့် မပို့နိုင်ပါ</string>
     <string name="audio_tab">အသံ</string>
     <string name="audio_title">မိုက်ခရိုဖုန်းမှ တိုက်ရိုက်နားထောင်ရန်</string>
-    <string name="audio_description">ကလေး၏ဖုန်းတွင် တောင်းဆိုချက်ကို အတည်ပြုပြီးမှ အသံကြားရပါမည်။ တစ်ကြိမ်လျှင် စက္ကန့် ၆၀ အထိ နားထောင်နိုင်ပါသည်။</string>
+    <string name="audio_description">ကလေး၏ဖုန်းတွင် တောင်းဆိုချက်ကို အတည်ပြုပြီးမှ အသံကြားရပါမည်။ မိဘ သို့မဟုတ် ကလေးက ရပ်တန့်သည်အထိ နားထောင်နိုင်ပါသည်။</string>
     <string name="audio_ready">နားထောင်ရန် အသင့်ဖြစ်ပါသည်။</string>
     <string name="audio_waiting">ကလေး၏ဖုန်းမှ အတည်ပြုချက်နှင့် အသံကို စောင့်နေပါသည်။</string>
     <string name="audio_playing">တိုက်ရိုက်အသံကို နားထောင်နေပါသည်။</string>

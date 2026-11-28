@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,10 +42,19 @@ class AudioRequestActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val request = AudioRequest.from(intent)
         setContent {
-            LaunchedEffect(request) {
-                if (request == null) return@LaunchedEffect
-                delay((request.expiresAt - System.currentTimeMillis()).coerceAtLeast(0))
-                status = R.string.audio_inactive
+            DisposableEffect(request) {
+                val registration = request?.takeIf { it.isCurrent(this@AudioRequestActivity) }?.let {
+                    AudioSessions.current(it.familyId).addSnapshotListener { snapshot, error ->
+                        if (error != null) {
+                            status = R.string.audio_unavailable
+                        } else if (snapshot != null && !snapshot.metadata.isFromCache &&
+                            (snapshot.getString("sessionId") != it.sessionId || snapshot.getString("phase") == "ended")
+                        ) {
+                            status = R.string.audio_inactive
+                        }
+                    }
+                }
+                onDispose { registration?.remove() }
             }
             MaterialTheme {
                 val sharing by AudioCaptureService.sharing.collectAsState()

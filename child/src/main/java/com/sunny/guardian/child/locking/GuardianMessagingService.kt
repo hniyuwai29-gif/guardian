@@ -31,8 +31,9 @@ class GuardianMessagingService : FirebaseMessagingService() {
         }
         if (data["command"] == "audio_request") {
             val sessionId = data["sessionId"] ?: return
-            val expiresAt = data["expiresAt"]?.toLongOrNull() ?: return
-            AudioRequest(familyId, sessionId, expiresAt).notifyChild(this)
+            // FCM only posts the approval prompt. High-priority delivery does not
+            // grant background access to the while-in-use microphone permission.
+            AudioRequest(familyId, sessionId).notifyChild(this)
             return
         }
         if (data["command"] != "lock_now") return

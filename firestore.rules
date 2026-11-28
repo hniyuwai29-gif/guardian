@@ -229,7 +229,6 @@ service cloud.firestore {
         allow get: if sameActivePair() && (isParent(familyId) || isChild(familyId));
         allow update: if sameActivePair() && isChild(familyId)
           && resource.data.childUid == request.auth.uid
-          && request.time < resource.data.expiresAt
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["phase", "latest"])
           && (
             (resource.data.phase == "requested"
@@ -237,8 +236,8 @@ service cloud.firestore {
               && request.resource.data.latest == resource.data.latest)
             || (resource.data.phase == "live"
               && request.resource.data.phase == "live"
-              && request.resource.data.latest == resource.data.latest + 1
-              && request.resource.data.latest < 60)
+              && request.resource.data.latest is int
+              && request.resource.data.latest == resource.data.latest + 1)
             || (resource.data.phase == "live"
               && request.resource.data.phase == "ended"
               && request.resource.data.latest == resource.data.latest)
