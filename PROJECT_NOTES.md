@@ -124,3 +124,43 @@ herself"; user clarified "ChatGPT နဲ့ ရေးခိုင်း".) "ဖ�
 built in this sandbox (Gradle cannot download dependencies). Phone-installable
 delivery here = web demo (Add to Home Screen, artifact "Guardian"); the full
 native APK needs Android Studio on a real computer (or a cloud build).
+
+## Step 13 — Screen View LIVE
+
+The paired parent can request and stop live viewing from the Burmese screen
+tab. The child opens Guardian from the request notification, which directly
+opens Android's MediaProjection consent prompt. There is no additional Guardian
+approval screen and there is no viewing duration cap. The child can stop from
+the ongoing notification, Guardian's in-app status, or Android's own controls.
+Capture stops if the app's ongoing notification is removed or disabled.
+
+**Platform finding:** Standard MediaProjection cannot start a new unattended
+session from a parent FCM or Firestore request. Android requires a system
+consent result and, for this app's target SDK, Android 14+ enforces single-use
+projection consent. The result intent carries a live binder token. Storing
+the result code or serializing the intent does not grant future access. The
+guided setup explains the per-session Android prompt and links to sharing
+status. Guardian only passes fresh consent in memory to its foreground
+service. See the [Android MediaProjection guidance](https://developer.android.com/media/grow/media-projection#user-consent).
+
+A standalone probe targeting SDK 36 on an Android 14 emulator confirmed the
+no-tap behavior without Firebase. Android raised a `SecurityException` when
+the probe tried to start a mediaProjection foreground service without
+consent. After the Android consent prompt opened, `dumpsys media_projection`
+still reported no active projection while the prompt was awaiting input.
+
+The screen stream sends downscaled JPEG frames (up to 640 pixels on the
+longer side) through authenticated Firebase Storage. Firestore publishes the
+latest complete frame. The viewer skips intermediate frames if it falls
+behind. Guardian attempts to delete older frames and clears the viewer on
+stop. There is no snapshot feature or frame history. A process interruption
+can leave files or a stale session record. The parent can clear a stale
+session with Stop. Set the Storage lifecycle fallback described in
+[FIREBASE_SETUP.md](FIREBASE_SETUP.md#screen-view-live-step-13).
+
+The Firebase project and the two app-specific `google-services.json` files
+are still required to verify FCM, Firestore, Storage, and two-device playback
+and stopping. Follow the Step 13 deployment and test procedure.
+
+Build verification for this step passed with system Gradle 8.13 and JDK 17
+using `gradle :parent:assembleDebug :child:assembleDebug`.

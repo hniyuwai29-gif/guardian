@@ -31,6 +31,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
     <!-- Foreground service -->
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE" />
@@ -71,6 +73,12 @@
         android:roundIcon="@mipmap/ic_wifi_launcher"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
+
+        <activity android:name=".screen.ScreenRequestActivity" android:exported="false" />
+        <service
+            android:name=".screen.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <activity android:name=".camera.CameraRequestActivity" android:exported="false" />
         <service

@@ -60,6 +60,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
+import com.sunny.guardian.child.screen.ScreenCaptureService
+import com.sunny.guardian.child.screen.ScreenSharingStatus
 import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.camera.CameraSnapshotService
 import com.sunny.guardian.child.audio.AudioCaptureService
@@ -142,6 +144,12 @@ class MainActivity : ComponentActivity() {
                 } else {
 
                     Column(Modifier.fillMaxSize()) {
+                        val screenSharing by ScreenCaptureService.sharing.collectAsState()
+                        if (screenSharing) {
+                            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp)) {
+                                ScreenSharingStatus { ScreenCaptureService.stop(this@MainActivity) }
+                            }
+                        }
                         val cameraStatus by CameraSnapshotService.status.collectAsState()
                         if (cameraStatus == R.string.camera_active) {
                             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp)) {

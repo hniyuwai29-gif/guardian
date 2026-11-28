@@ -18,4 +18,14 @@
     <string name="audio_error">အသံကို ချိတ်ဆက်၍ မရပါ။ ဖုန်းနှစ်လုံး၏ အင်တာနက်နှင့် တွဲချိတ်ထားမှုကို စစ်ဆေးပါ။</string>
     <string name="audio_request">နားထောင်ရန် တောင်းဆိုမည်</string>
     <string name="audio_stop">နားထောင်မှု ရပ်မည်</string>
+    <string name="screen_tab">မျက်နှာပြင်</string>
+    <string name="screen_connecting">မျက်နှာပြင် မျှဝေမှု အခြေအနေကို ချိတ်ဆက်နေသည်။</string>
+    <string name="screen_idle">ကလေး၏ မျက်နှာပြင်ကို တိုက်ရိုက်ကြည့်ရန် တောင်းဆိုနိုင်သည်။</string>
+    <string name="screen_pending">ကလေးဖုန်းတွင် အသိပေးချက်ဖွင့်၍ Android က တောင်းသော ခွင့်ပြုချက် ပေးရန် စောင့်နေသည်။</string>
+    <string name="screen_live">ကလေး၏ မျက်နှာပြင်ကို တိုက်ရိုက်ကြည့်နေသည်</string>
+    <string name="screen_frame">ကလေးဖုန်း၏ မျက်နှာပြင်</string>
+    <string name="screen_frame_error">မျက်နှာပြင်ပုံကို မရသေးပါ။ နောက်ပုံကို စောင့်နေသည်။</string>
+    <string name="screen_error">မျက်နှာပြင် မျှဝေမှုကို ဆောင်ရွက်၍ မရပါ။ ထပ်စမ်းပါ။</string>
+    <string name="screen_start">တိုက်ရိုက်ကြည့်ရန် တောင်းဆိုမည်</string>
+    <string name="screen_stop">မျှဝေမှု ရပ်ရန်</string>
 </resources>

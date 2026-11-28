@@ -31,6 +31,7 @@ import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.audio.AudioScreen
 import com.sunny.guardian.parent.camera.CameraScreen
+import com.sunny.guardian.parent.screen.ScreenView
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
@@ -71,7 +72,7 @@ class MainActivity : ComponentActivity() {
 
                     var selectedTab by rememberSaveable(familyId) { mutableIntStateOf(0) }
                     Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                        PrimaryTabRow(selectedTabIndex = selectedTab) {
+                        PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
                             Tab(
                                 selected = selectedTab == 0,
                                 onClick = { selectedTab = 0 },
@@ -92,12 +93,18 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 3 },
                                 text = { Text(stringResource(R.string.camera_tab)) }
                             )
+                            Tab(
+                                selected = selectedTab == 4,
+                                onClick = { selectedTab = 4 },
+                                text = { Text(stringResource(R.string.screen_tab)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
                                 1 -> GalleryScreen(familyId)
                                 2 -> AudioScreen(familyId, lifecycle)
                                 3 -> CameraScreen(familyId)
+                                4 -> ScreenView(familyId)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }

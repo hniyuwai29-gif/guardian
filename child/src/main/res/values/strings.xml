@@ -37,4 +37,15 @@
     <string name="audio_grant_mic">မိုက်ခရိုဖုန်း ခွင့်ပြုမည်</string>
     <string name="setup_microphone">မိုက်ခရိုဖုန်း ခွင့်ပြုချက်</string>
     <string name="setup_microphone_hint">မိဘ၏ တောင်းဆိုချက်ကို အတည်ပြုသည့်အခါ တိုက်ရိုက်အသံ မျှဝေရန် မိုက်ခရိုဖုန်းကို ခွင့်ပြုပါ။ အသံမျှဝေနေစဉ် အသိပေးချက် ပြသပါမည်။</string>
+    <string name="screen_title">မျက်နှာပြင် မျှဝေခြင်း</string>
+    <string name="screen_request">မိဘက မျက်နှာပြင် ကြည့်ရန် တောင်းဆိုထားသည်</string>
+    <string name="screen_request_hint">ဤအသိပေးချက်ကို ဖွင့်ပြီး Android ၏ မျက်နှာပြင် မျှဝေမှုကို ခွင့်ပြုပါ။</string>
+    <string name="screen_inactive">မျက်နှာပြင် မျှဝေမှု မရှိသေးပါ။</string>
+    <string name="screen_active">မိဘထံ မျက်နှာပြင် မျှဝေနေသည်</string>
+    <string name="screen_stop">မျှဝေမှု ရပ်ရန်</string>
+    <string name="screen_error">မျက်နှာပြင် မျှဝေမှု မစတင်နိုင်ပါ။ မိဘကို ထပ်တောင်းဆိုခိုင်းပါ။</string>
+    <string name="screen_notifications_required">မျက်နှာပြင် မျှဝေရန် အသိပေးချက်များကို ခွင့်ပြုထားရပါမည်။</string>
+    <string name="setup_screen_session">မျှဝေမှုတစ်ကြိမ်စီအတွက် Android တွင် ခွင့်ပြုရမည်</string>
+    <string name="setup_screen_hint">မိဘ၏ တောင်းဆိုချက် ရောက်လာလျှင် အသိပေးချက်ကို ဖွင့်ပါ။ မျှဝေနေစဉ် အသိပေးချက် သို့မဟုတ် ဤအက်ပ်မှ ရပ်နိုင်သည်။</string>
+    <string name="setup_screen_open">မျှဝေမှု အခြေအနေကြည့်ရန်</string>
 </resources>

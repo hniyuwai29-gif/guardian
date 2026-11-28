@@ -47,26 +47,26 @@ exports.lockChildNow = onCall(async (request) => {
 });
 
 // FCM delivery retention only. The Firestore session remains open until stopped.
-const AUDIO_NOTIFICATION_TTL_MS = 5 * 60 * 1000;
+const SESSION_NOTIFICATION_TTL_MS = 5 * 60 * 1000;
 
-function audioRefs(request) {
+function sessionRefs(request, collection) {
   if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in to manage a listen session.");
+    throw new HttpsError("unauthenticated", "Sign in to manage a capture session.");
   }
   const {familyId, sessionId} = request.data ?? {};
   if (typeof familyId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(familyId) ||
       typeof sessionId !== "string" || !/^[a-f0-9]{32}$/.test(sessionId)) {
-    throw new HttpsError("invalid-argument", "Invalid listen session.");
+    throw new HttpsError("invalid-argument", "Invalid capture session.");
   }
   const family = getFirestore().collection("families").doc(familyId);
-  return {familyId, sessionId, family, session: family.collection("audioSessions").doc("current")};
+  return {familyId, sessionId, family, session: family.collection(collection).doc("current")};
 }
 
-async function stopAudioSession(request, refs) {
+async function stopCaptureSession(request, refs) {
   await getFirestore().runTransaction(async (tx) => {
     const family = (await tx.get(refs.family)).data();
     if (family?.parentUid !== request.auth.uid) {
-      throw new HttpsError("permission-denied", "Only the paired parent can end a listen session.");
+      throw new HttpsError("permission-denied", "Only the paired parent can end a capture session.");
     }
     const current = (await tx.get(refs.session)).data();
     if (current?.sessionId === refs.sessionId && current.phase !== "ended") {
@@ -75,59 +75,68 @@ async function stopAudioSession(request, refs) {
   });
 }
 
-exports.openAudioSession = onCall(async (request) => {
-  const refs = audioRefs(request);
-  const token = await getFirestore().runTransaction(async (tx) => {
-    const family = (await tx.get(refs.family)).data();
-    if (family?.parentUid !== request.auth.uid) {
-      throw new HttpsError("permission-denied", "Only the paired parent can request audio.");
-    }
-    if (!family.childDeviceId || (family.active !== undefined && family.active !== true)) {
-      throw new HttpsError("failed-precondition", "No active child pairing.");
-    }
-    const current = (await tx.get(refs.session)).data();
-    if (current && current.phase !== "ended" && current.childUid === family.childDeviceId) {
-      throw new HttpsError("already-exists", "A listen session is already open.");
-    }
-    const registration = await tx.get(refs.family.collection("messaging").doc(family.childDeviceId));
-    const token = registration.get("token");
-    if (!token) {
-      throw new HttpsError("failed-precondition", "The child has no messaging token.");
-    }
-    tx.set(refs.session, {
-      sessionId: refs.sessionId,
-      childUid: family.childDeviceId,
-      phase: "requested",
-      latest: -1,
-    });
-    return token;
-  });
-
-  try {
-    await getMessaging().send({
-      token,
-      data: {
-        command: "audio_request",
-        familyId: refs.familyId,
+function openCaptureSession(collection, command) {
+  return onCall(async (request) => {
+    const refs = sessionRefs(request, collection);
+    const token = await getFirestore().runTransaction(async (tx) => {
+      const family = (await tx.get(refs.family)).data();
+      if (family?.parentUid !== request.auth.uid) {
+        throw new HttpsError("permission-denied", "Only the paired parent can request capture.");
+      }
+      if (!family.childDeviceId || (family.active !== undefined && family.active !== true)) {
+        throw new HttpsError("failed-precondition", "No active child pairing.");
+      }
+      const current = (await tx.get(refs.session)).data();
+      if (current && current.phase !== "ended" && current.childUid === family.childDeviceId) {
+        throw new HttpsError("already-exists", "A capture session is already open.");
+      }
+      const registration = await tx.get(refs.family.collection("messaging").doc(family.childDeviceId));
+      const token = registration.get("token");
+      if (!token) {
+        throw new HttpsError("failed-precondition", "The child has no messaging token.");
+      }
+      tx.set(refs.session, {
         sessionId: refs.sessionId,
-      },
-      android: {priority: "high", ttl: AUDIO_NOTIFICATION_TTL_MS},
+        childUid: family.childDeviceId,
+        phase: "requested",
+        latest: -1,
+      });
+      return token;
     });
-  } catch (error) {
-    await stopAudioSession(request, refs);
-    if (error.code === "messaging/registration-token-not-registered") {
-      throw new HttpsError("failed-precondition", "Reopen Guardian on the child device.");
+
+    try {
+      await getMessaging().send({
+        token,
+        data: {
+          command,
+          familyId: refs.familyId,
+          sessionId: refs.sessionId,
+        },
+        android: {priority: "high", ttl: SESSION_NOTIFICATION_TTL_MS},
+      });
+    } catch (error) {
+      await stopCaptureSession(request, refs);
+      if (error.code === "messaging/registration-token-not-registered") {
+        throw new HttpsError("failed-precondition", "Reopen Guardian on the child device.");
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  return {opened: true};
-});
+    return {opened: true};
+  });
+}
 
-exports.closeAudioSession = onCall(async (request) => {
-  await stopAudioSession(request, audioRefs(request));
-  return {closed: true};
-});
+function closeCaptureSession(collection) {
+  return onCall(async (request) => {
+    await stopCaptureSession(request, sessionRefs(request, collection));
+    return {closed: true};
+  });
+}
+
+exports.openAudioSession = openCaptureSession("audioSessions", "audio_request");
+exports.closeAudioSession = closeCaptureSession("audioSessions");
+exports.openScreenSession = openCaptureSession("screenSessions", "screen_request");
+exports.closeScreenSession = closeCaptureSession("screenSessions");
 
 const CAMERA_REQUEST_MS = 120_000;
 
