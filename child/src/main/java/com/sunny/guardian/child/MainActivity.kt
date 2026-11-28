@@ -50,6 +50,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
+import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.usage.UsageForegroundService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingScheduler
@@ -96,6 +97,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
+        LockTokenUploadWorker.enqueue(this)
 
         refreshUsagePermission()
 
@@ -239,6 +241,7 @@ class MainActivity : ComponentActivity() {
                     familyId
                 )
 
+                LockTokenUploadWorker.enqueue(this@MainActivity)
                 pairedFamilyId = familyId
                 pendingFamilyId = null
 
