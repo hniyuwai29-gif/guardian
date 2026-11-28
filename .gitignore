@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+
+# Android Studio
+.idea/
+*.iml
+local.properties
+
+# Module build directories
+core/build/
+parent/build/
+child/build/
+
+# Firebase configuration
+parent/google-services.json
+child/google-services.json
+
+# Generated files
+captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
