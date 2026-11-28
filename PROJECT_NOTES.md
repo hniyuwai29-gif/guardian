@@ -66,7 +66,23 @@ family ID from SharedPreferences, no placeholder fallback),
 firestore.rules (complete file at project root — SUPERSEDES the step-4
 snippet in FIREBASE_SETUP.md). QR payload guardian://pair?version=1&familyId=
 (43-char random ID); one-time child claim via transaction. Build NOT verified
-here.) → 6 Location (in progress, ChatGPT web GML) → 7 App Blocking →
+here.) → 6 Location (done 2026-11-28, ChatGPT web GML — saved with 2 fixes
+by Sunny: (1) the "Child Location" button ChatGPT gave for the parent
+dashboard used `this@MainActivity` inside the top-level @Composable
+UsageDashboardScreen — does not compile there; rewrote with
+LocalContext.current; (2) removed the unused FamilyPreferences import from
+LocationSharingActivity. Files: SafeZone.kt (core), child location/
+(LocationPreferences/Collector/UploadWorker/Scheduler/ForegroundService/
+SharingActivity), parent location/ (LocationRepository/DashboardActivity),
+child build.gradle.kts + play-services-location 21.3.0 (kept the
+coroutines-play-services ALIAS form, ChatGPT's literal string replaced),
+both manifests, navigation buttons in both MainActivities, firestore.rules
+locations + safeZones matches. ChatGPT chose a coordinate/distance LIST
+instead of osmdroid — no map, no API key. Location sharing is explicit
+opt-in on the child phone with a persistent notification; Safe Zone status
+is computed on parent refresh, NOT a real-time geofence alert; 15-min
+interval is a minimum (Doze may delay). Build NOT verified here — first
+cloud build queued 20:45, still queued at 20:48.) → 7 App Blocking →
 8 Downtime + Limits → 9 Polish + Play Policy → 10 Test + Release.
 
 ## Code audit 2026-11-28 20:22 (steps 1–4, at user's request — "error မပါအောင်")
