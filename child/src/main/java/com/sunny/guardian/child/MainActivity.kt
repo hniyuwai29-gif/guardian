@@ -69,6 +69,7 @@ import com.sunny.guardian.child.audio.AudioRequestActivity
 import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.alerts.AlertsService
+import com.sunny.guardian.child.location.LocationForegroundService
 import com.sunny.guardian.child.usage.UsageForegroundService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingScheduler
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity() {
         // Reload local pairing state.
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
         AlertsService.startIfEligible(this)
+        LocationForegroundService.startIfEligible(this)
     }
 
     override fun onPostResume() {

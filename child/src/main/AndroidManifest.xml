@@ -182,6 +182,12 @@
 
         </service>
 
+        <receiver android:name=".location.LocationBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Location sharing service -->
         <service
             android:name=".location.LocationForegroundService"

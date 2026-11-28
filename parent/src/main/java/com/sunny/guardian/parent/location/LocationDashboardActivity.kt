@@ -4,6 +4,7 @@ import android.location.Location
 import android.os.Bundle
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,18 +24,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 import com.sunny.guardian.core.models.LocationPoint
 import com.sunny.guardian.core.models.SafeZone
 import com.sunny.guardian.parent.FamilyPreferences
+import com.sunny.guardian.parent.R
 
 import kotlinx.coroutines.launch
 
@@ -75,18 +79,33 @@ class LocationDashboardActivity : ComponentActivity() {
 
                 } else {
 
-                    LocationDashboardScreen(
-                        familyId = familyId
-                    )
+                    var page by rememberSaveable { mutableStateOf(LocationPage.Overview) }
+                    val back = { page = LocationPage.Overview }
+                    BackHandler(page != LocationPage.Overview, onBack = back)
+                    Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                        when (page) {
+                            LocationPage.Overview -> LocationDashboardScreen(
+                                familyId,
+                                onGeofencing = { page = LocationPage.Geofencing },
+                                onRouteHistory = { page = LocationPage.RouteHistory }
+                            )
+                            LocationPage.Geofencing -> GeofencingScreen(familyId, back)
+                            LocationPage.RouteHistory -> RouteHistoryScreen(familyId, back)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+private enum class LocationPage { Overview, Geofencing, RouteHistory }
+
 @Composable
-fun LocationDashboardScreen(
-    familyId: String
+private fun LocationDashboardScreen(
+    familyId: String,
+    onGeofencing: () -> Unit,
+    onRouteHistory: () -> Unit
 ) {
 
     val repository = remember {
@@ -107,27 +126,11 @@ fun LocationDashboardScreen(
         mutableStateOf<SafeZone?>(null)
     }
 
-    var latitudeInput by remember {
-        mutableStateOf("")
-    }
-
-    var longitudeInput by remember {
-        mutableStateOf("")
-    }
-
-    var radiusInput by remember {
-        mutableStateOf("200")
-    }
-
     var loading by remember {
         mutableStateOf(true)
     }
 
     var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var saveMessage by remember {
         mutableStateOf<String?>(null)
     }
 
@@ -151,13 +154,6 @@ fun LocationDashboardScreen(
 
                 safeZone =
                     repository.getSafeZone(familyId)
-
-                safeZone?.let {
-
-                    latitudeInput = it.latitude.toString()
-                    longitudeInput = it.longitude.toString()
-                    radiusInput = it.radiusMeters.toInt().toString()
-                }
 
             } catch (exception: Exception) {
 
@@ -245,6 +241,13 @@ fun LocationDashboardScreen(
                     text = "Child Location",
                     style = MaterialTheme.typography.titleLarge
                 )
+
+                Button(onClick = onGeofencing) {
+                    Text(stringResource(R.string.geofencing_title))
+                }
+                Button(onClick = onRouteHistory) {
+                    Text(stringResource(R.string.route_history_title))
+                }
 
                 Button(
                     onClick = { refresh() },
@@ -413,119 +416,6 @@ fun LocationDashboardScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                    }
-                }
-            }
-
-            item {
-
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-
-                        Text(
-                            text = "Configure Home Safe Zone",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-
-                        Spacer(
-                            modifier = Modifier.height(12.dp)
-                        )
-
-                        OutlinedTextField(
-                            value = latitudeInput,
-                            onValueChange = {
-                                latitudeInput = it
-                            },
-                            label = {
-                                Text("Home latitude")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = longitudeInput,
-                            onValueChange = {
-                                longitudeInput = it
-                            },
-                            label = {
-                                Text("Home longitude")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = radiusInput,
-                            onValueChange = {
-                                radiusInput = it
-                            },
-                            label = {
-                                Text("Radius in meters")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(
-                            modifier = Modifier.height(12.dp)
-                        )
-
-                        Button(
-                            onClick = {
-
-                                scope.launch {
-
-                                    try {
-
-                                        val latitude =
-                                            latitudeInput.toDouble()
-
-                                        val longitude =
-                                            longitudeInput.toDouble()
-
-                                        val radius =
-                                            radiusInput.toDouble()
-
-                                        repository.saveSafeZone(
-                                            familyId = familyId,
-                                            latitude = latitude,
-                                            longitude = longitude,
-                                            radiusMeters = radius
-                                        )
-
-                                        saveMessage =
-                                            "Home Safe Zone saved"
-
-                                        refresh()
-
-                                    } catch (exception: Exception) {
-
-                                        saveMessage =
-                                            "လုံခြုံရေး နယ်မြေကို သိမ်းဆည်း၍ မရပါ။ ထည့်ထားသော အချက်အလက်များကို စစ်ပြီး ပြန်စမ်းပါ။"
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-
-                            Text("Save Home Safe Zone")
-                        }
-
-                        saveMessage?.let {
-
-                            Text(
-                                text = it,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        Text(
-                            text = "Allowed radius: 50–10,000 meters",
-                            style = MaterialTheme.typography.bodySmall
-                        )
                     }
                 }
             }

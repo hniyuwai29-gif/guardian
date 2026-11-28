@@ -153,48 +153,48 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // --------------------------------
-      // Home safe zone
-      // --------------------------------
+      function activeGeofencePair() {
+        return familyData(familyId).get("active", true) == true
+          && familyData(familyId).childDeviceId != "";
+      }
+
+      function validZoneName(name) {
+        return name is string && name.size() > 0 && name.size() <= 80;
+      }
 
       match /safeZones/{zoneId} {
-
-        // Only the parent can access the home zone.
-        allow read: if isParent(familyId);
-
-        // Only the parent can create or modify it.
-        allow create, update: if isParent(familyId)
-
-          && zoneId == "home"
-
-          && request.resource.data.keys().hasOnly([
-            "latitude",
-            "longitude",
-            "radiusMeters",
-            "enabled",
-            "updatedAt"
+        function validZone() {
+          let zone = request.resource.data;
+          return zone.keys().hasOnly([
+            "name", "latitude", "longitude", "radiusMeters", "enabled", "updatedAt"
           ])
+            && (validZoneName(zone.get("name", ""))
+              || (zoneId == "home" && !zone.keys().hasAny(["name"])))
+            && zone.latitude is number && zone.latitude >= -90 && zone.latitude <= 90
+            && zone.longitude is number && zone.longitude >= -180 && zone.longitude <= 180
+            && zone.radiusMeters is number && zone.radiusMeters >= 50 && zone.radiusMeters <= 10000
+            && zone.enabled is bool
+            && zone.updatedAt is timestamp;
+        }
 
-          && request.resource.data.latitude is number
+        allow read: if (isParent(familyId) || isChild(familyId)) && activeGeofencePair();
+        allow create, update: if isParent(familyId) && activeGeofencePair() && validZone();
+        allow delete: if isParent(familyId) && activeGeofencePair();
+      }
 
-          && request.resource.data.latitude >= -90
-          && request.resource.data.latitude <= 90
+      match /geofenceEvents/{eventId} {
+        function validEvent() {
+          let event = request.resource.data;
+          return event.keys().hasOnly(["zoneId", "zoneName", "transition", "timestamp"])
+            && event.zoneId is string && event.zoneId.size() > 0 && event.zoneId.size() <= 100
+            && validZoneName(event.zoneName)
+            && event.transition in ["entered", "exited"]
+            && event.timestamp is timestamp;
+        }
 
-          && request.resource.data.longitude is number
-
-          && request.resource.data.longitude >= -180
-          && request.resource.data.longitude <= 180
-
-          && request.resource.data.radiusMeters is number
-
-          && request.resource.data.radiusMeters >= 50
-          && request.resource.data.radiusMeters <= 10000
-
-          && request.resource.data.enabled is bool
-
-          && request.resource.data.updatedAt is timestamp;
-
-        allow delete: if false;
+        allow read: if isParent(familyId) && activeGeofencePair();
+        allow create: if isChild(familyId) && activeGeofencePair() && validEvent();
+        allow update, delete: if false;
       }
 
       // Only the paired installation can register its private FCM token.

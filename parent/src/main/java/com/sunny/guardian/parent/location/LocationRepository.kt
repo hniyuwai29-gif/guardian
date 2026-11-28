@@ -1,13 +1,18 @@
 package com.sunny.guardian.parent.location
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 
 import com.sunny.guardian.core.models.LocationPoint
 import com.sunny.guardian.core.models.SafeZone
 
 import kotlinx.coroutines.tasks.await
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
 
 class LocationRepository {
 
@@ -63,41 +68,47 @@ class LocationRepository {
         }
     }
 
-    /**
-     * Save or update the family's home safe zone.
-     */
-    suspend fun saveSafeZone(
+    suspend fun getLocationsForDay(
         familyId: String,
-        latitude: Double,
-        longitude: Double,
-        radiusMeters: Double
-    ) {
-
-        require(latitude in -90.0..90.0) {
-            "Invalid latitude"
-        }
-
-        require(longitude in -180.0..180.0) {
-            "Invalid longitude"
-        }
-
-        require(radiusMeters in 50.0..10000.0) {
-            "Safe Zone radius must be between 50 and 10000 meters"
-        }
-
-        val safeZone = SafeZone(
-            latitude = latitude,
-            longitude = longitude,
-            radiusMeters = radiusMeters,
-            enabled = true,
-            updatedAt = Timestamp.now()
-        )
-
-        familyDocument(familyId)
-            .collection("safeZones")
-            .document("home")
-            .set(safeZone)
+        day: LocalDate,
+        timeZone: ZoneId
+    ): List<LocationPoint> {
+        val start = Timestamp(Date.from(day.atStartOfDay(timeZone).toInstant()))
+        val end = Timestamp(Date.from(day.plusDays(1).atStartOfDay(timeZone).toInstant()))
+        return familyDocument(familyId).collection("locations")
+            .whereGreaterThanOrEqualTo("timestamp", start)
+            .whereLessThan("timestamp", end)
+            .orderBy("timestamp", Query.Direction.DESCENDING)
+            .get(Source.SERVER)
             .await()
+            .toObjects(LocationPoint::class.java)
+    }
+
+    fun safeZones(familyId: String) = familyDocument(familyId).collection("safeZones")
+
+    fun geofenceEvents(familyId: String): Query = familyDocument(familyId)
+        .collection("geofenceEvents")
+        .orderBy("timestamp", Query.Direction.DESCENDING)
+
+    suspend fun saveZone(familyId: String, zoneId: String?, zone: SafeZone) {
+        val zones = safeZones(familyId)
+        val fields = mapOf(
+            "name" to requireNotNull(zone.name),
+            "latitude" to zone.latitude,
+            "longitude" to zone.longitude,
+            "radiusMeters" to zone.radiusMeters,
+            "enabled" to zone.enabled,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (zoneId == null) {
+            zones.add(fields).await()
+        } else {
+            zones.document(zoneId).update(fields).await()
+        }
+    }
+
+    suspend fun deleteZone(familyId: String, zoneId: String) {
+        safeZones(familyId).document(zoneId).delete().await()
     }
 
     /**

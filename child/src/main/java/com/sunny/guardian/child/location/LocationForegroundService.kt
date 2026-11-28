@@ -6,10 +6,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -29,7 +31,34 @@ class LocationForegroundService : Service() {
         const val ACTION_STOP =
             "com.sunny.guardian.child.STOP_LOCATION"
 
-        fun start(context: android.content.Context) {
+        fun isIndicatorVisible(context: Context): Boolean {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            return manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE &&
+                manager.activeNotifications.any { it.id == NOTIFICATION_ID }
+        }
+
+        fun startIfEligible(context: Context) {
+            val collector = LocationCollector(context)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (!LocationPreferences.isEnabled(context) ||
+                LocationPreferences.getFamilyId(context) == null ||
+                !collector.hasLocationPermission() || !collector.hasBackgroundPermission() ||
+                !manager.areNotificationsEnabled() ||
+                manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE ||
+                isIndicatorVisible(context)
+            ) return
+
+            try {
+                start(context)
+            } catch (error: IllegalStateException) {
+                Log.w("GuardianLocation", "Could not resume the location indicator", error)
+            } catch (error: SecurityException) {
+                Log.w("GuardianLocation", "Location permission no longer available", error)
+            }
+        }
+
+        fun start(context: Context) {
 
             val intent = Intent(
                 context,
@@ -42,7 +71,7 @@ class LocationForegroundService : Service() {
             )
         }
 
-        fun stop(context: android.content.Context) {
+        fun stop(context: Context) {
 
             val intent = Intent(
                 context,
@@ -172,6 +201,7 @@ class LocationForegroundService : Service() {
                 getString(R.string.notification_sync)
             )
             .setContentIntent(openPendingIntent)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

@@ -41,6 +41,7 @@ class TransparencyActivity : ComponentActivity() {
                 }
                 PolishCard(R.string.setup_location) {
                     Text(stringResource(R.string.transparency_location))
+                    Text(stringResource(R.string.transparency_geofencing))
                 }
                 PolishCard(R.string.app_blocking_title) {
                     Text(stringResource(R.string.transparency_blocking))

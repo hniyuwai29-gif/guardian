@@ -1,13 +1,18 @@
 package com.sunny.guardian.child.location
 
 import android.content.Context
+import android.util.Log
 
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
+import com.sunny.guardian.core.models.LocationPoint
+
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
 class LocationUploadWorker(
@@ -46,36 +51,53 @@ class LocationUploadWorker(
                 return Result.failure()
             }
 
-            val point = collector.getCurrentPoint()
-                ?: return Result.retry()
-
             val firestore = FirebaseFirestore.getInstance()
-
-            val locationCollection = firestore
-                .collection("families")
-                .document(familyId)
-                .collection("locations")
+            val family = firestore.collection("families").document(familyId)
 
             // Verify the paired device before writing.
-            val familySnapshot = firestore
-                .collection("families")
-                .document(familyId)
+            val familySnapshot = family
                 .get()
                 .await()
 
             if (
                 !familySnapshot.exists() ||
-                familySnapshot.getString("childDeviceId") != currentUid
+                familySnapshot.getString("childDeviceId") != currentUid ||
+                familySnapshot.getBoolean("active") == false
             ) {
                 return Result.failure()
             }
 
-            // Each fix gets its own Firestore document.
-            locationCollection
-                .add(point)
-                .await()
+            if (!LocationForegroundService.isIndicatorVisible(applicationContext)) {
+                return Result.success()
+            }
 
+            val sharingSession = LocationPreferences.sharingSession(applicationContext)
+            val location = collector.getCurrentLocation() ?: return Result.retry()
+            if (!LocationPreferences.isEnabled(applicationContext) ||
+                LocationPreferences.getFamilyId(applicationContext) != familyId ||
+                LocationPreferences.sharingSession(applicationContext) != sharingSession ||
+                !LocationForegroundService.isIndicatorVisible(applicationContext)
+            ) {
+                return Result.failure()
+            }
+
+            val timestamp = Timestamp.now()
+            val point = LocationPoint(lat = location.latitude, lng = location.longitude, timestamp = timestamp)
+            family.collection("locations").add(point).await()
+
+            try {
+                GeofenceMonitor(applicationContext, family, currentUid, sharingSession).check(location, timestamp)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Preserve the normal upload cadence. Pending events are replayed on the next fix.
+                Log.w("GuardianLocation", "Could not check safe zones", error)
+            }
             Result.success()
+
+        } catch (exception: CancellationException) {
+
+            throw exception
 
         } catch (exception: SecurityException) {
 
