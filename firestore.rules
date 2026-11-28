@@ -282,6 +282,23 @@ service cloud.firestore {
           && request.resource.data.takenAt is timestamp;
       }
 
+      match /notifications/{notificationId} {
+        function activePair() {
+          return familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        allow read: if activePair() && isParent(familyId);
+        allow create: if activePair() && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["appPackage", "appName", "title", "text", "postedAt"])
+          && request.resource.data.appPackage is string
+          && request.resource.data.appName is string
+          && request.resource.data.title is string
+          && request.resource.data.text is string
+          && request.resource.data.postedAt is timestamp;
+        allow update, delete: if false;
+      }
+
       // Other collections remain closed
       // until their individual features are implemented.
     }

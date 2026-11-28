@@ -40,6 +40,9 @@ class TransparencyActivity : ComponentActivity() {
                 PolishCard(R.string.setup_photos) {
                     Text(stringResource(R.string.transparency_photos))
                 }
+                PolishCard(R.string.notification_sync_title) {
+                    Text(stringResource(R.string.transparency_notification_sync))
+                }
                 Text(stringResource(R.string.transparency_notifications))
             }
         }

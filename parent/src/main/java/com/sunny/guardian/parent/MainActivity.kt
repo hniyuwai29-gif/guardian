@@ -32,6 +32,7 @@ import com.sunny.guardian.core.models.UsageReport
 import com.sunny.guardian.parent.audio.AudioScreen
 import com.sunny.guardian.parent.camera.CameraScreen
 import com.sunny.guardian.parent.screen.ScreenView
+import com.sunny.guardian.parent.notifications.NotificationsScreen
 import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.location.LocationDashboardActivity
@@ -98,6 +99,11 @@ class MainActivity : ComponentActivity() {
                                 onClick = { selectedTab = 4 },
                                 text = { Text(stringResource(R.string.screen_tab)) }
                             )
+                            Tab(
+                                selected = selectedTab == 5,
+                                onClick = { selectedTab = 5 },
+                                text = { Text(stringResource(R.string.notifications_tab)) }
+                            )
                         }
                         key(familyId) {
                             when (selectedTab) {
@@ -105,6 +111,7 @@ class MainActivity : ComponentActivity() {
                                 2 -> AudioScreen(familyId, lifecycle)
                                 3 -> CameraScreen(familyId)
                                 4 -> ScreenView(familyId)
+                                5 -> NotificationsScreen(familyId)
                                 else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
                             }
                         }
