@@ -1,0 +1,12 @@
+FIREBASE CONFIGURATION PLACEHOLDER
+
+Replace this placeholder by adding the real
+google-services.json file downloaded from Firebase.
+
+Required destination:
+
+child/google-services.json
+
+Firebase Android package:
+
+com.sunny.guardian.child
