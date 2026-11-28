@@ -1,0 +1,12 @@
+<resources>
+    <string name="communications_title">ဖုန်းခေါ်ဆိုမှုနှင့် SMS စောင့်ကြည့်ခြင်း</string>
+    <string name="communications_syncing">ဖုန်းခေါ်ဆိုမှုမှတ်တမ်းနှင့် SMS များကို ပေးပို့နေသည်</string>
+    <string name="communications_transparency">တွဲချိတ်ထားသော မိဘသည် ခေါ်ဆိုသည့်နံပါတ်၊ အမည်၊ အမျိုးအစား၊ ကြာချိန်နှင့် အချိန်တို့အပြင် အဝင်နှင့် အထွက် SMS များ၏ ဖုန်းနံပါတ်၊ အမည်၊ စာသားအပြည့်အစုံနှင့် အချိန်တို့ကို မြင်နိုင်သည်။ ခွင့်ပြုပြီးနောက် ဖုန်းထဲရှိ မှတ်တမ်းဟောင်းများနှင့် မှတ်တမ်းအသစ်များကို အခါအားလျော်စွာ ပေးပို့ပြီး ပေးပို့နေစဉ် အကြောင်းကြားချက် ပြသပါသည်။ အက်ပ်၏ ခွင့်ပြုချက် သို့မဟုတ် ဤအကြောင်းကြားချက်ကို ပိတ်ထားပါက ပေးပို့ခြင်း ရပ်ပါမည်။</string>
+    <string name="setup_communications_calls">ဖုန်းခေါ်ဆိုမှုမှတ်တမ်း</string>
+    <string name="setup_communications_calls_hint">အဝင်၊ အထွက်နှင့် လွတ်သွားသော ခေါ်ဆိုမှုမှတ်တမ်းများကို တွဲချိတ်ထားသော မိဘထံ ပေးပို့ရန် ခွင့်ပြုပါ။</string>
+    <string name="setup_communications_sms">SMS စာတိုများ</string>
+    <string name="setup_communications_sms_hint">လက်ခံရရှိပြီး ပေးပို့ထားသော SMS စာသားအပြည့်အစုံကို တွဲချိတ်ထားသော မိဘထံ ပေးပို့ရန် ခွင့်ပြုပါ။</string>
+    <string name="setup_communications_contacts">အဆက်အသွယ်အမည်များ (ရွေးချယ်နိုင်သည်)</string>
+    <string name="setup_communications_contacts_hint">ဖုန်းနံပါတ်နှင့် ကိုက်ညီသော အမည်များကို ခေါ်ဆိုမှုနှင့် SMS များတွင် ပြရန် ခွင့်ပြုပါ။</string>
+    <string name="setup_communications_allow">ခွင့်ပြုချက် တောင်းမည်</string>
+</resources>

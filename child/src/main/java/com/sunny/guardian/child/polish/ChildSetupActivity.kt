@@ -28,6 +28,7 @@ import com.sunny.guardian.child.R
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
 import com.sunny.guardian.child.blocking.BLOCKING_CONSENT
 import com.sunny.guardian.child.blocking.isAppBlockingServiceEnabled
+import com.sunny.guardian.child.communications.CommunicationsSync
 import com.sunny.guardian.child.gallery.GallerySync
 import com.sunny.guardian.child.audio.AudioRequest
 import com.sunny.guardian.child.camera.CameraRequest
@@ -42,6 +43,11 @@ import com.sunny.guardian.child.webfilter.WebFilterVpnService
 
 class ChildSetupActivity : ComponentActivity() {
     private var permissions by mutableStateOf<List<PermissionStep>>(emptyList())
+
+    private val communicationsPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshChecklist()
+        }
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (VpnService.prepare(this) != null) {
@@ -71,6 +77,7 @@ class ChildSetupActivity : ComponentActivity() {
 
     private fun refreshChecklist() {
         WebFilterMonitor.refresh(this)
+        CommunicationsSync.schedule(this)
         val appSettings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         val usageAccess = UsageStatsCollector(this).hasUsageAccess()
         val accessibility = isAppBlockingServiceEnabled(this)
@@ -88,6 +95,7 @@ class ChildSetupActivity : ComponentActivity() {
             CameraRequest.CHANNEL,
             ScreenRequest.CHANNEL,
             NotificationSyncService.CHANNEL_ID,
+            CommunicationsSync.CHANNEL_ID,
             WebFilterVpnService.CHANNEL_ID
         )
         val notificationsEnabled = notifications.areNotificationsEnabled() && requiredChannels.none { id ->
@@ -169,6 +177,30 @@ class ChildSetupActivity : ComponentActivity() {
                 R.string.setup_notification_access_hint
             ) {
                 openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            },
+            PermissionStep(
+                R.string.setup_communications_calls,
+                status(hasPermission(Manifest.permission.READ_CALL_LOG)),
+                R.string.setup_communications_calls_hint,
+                R.string.setup_communications_allow
+            ) {
+                communicationsPermission.launch(Manifest.permission.READ_CALL_LOG)
+            },
+            PermissionStep(
+                R.string.setup_communications_sms,
+                status(hasPermission(Manifest.permission.READ_SMS)),
+                R.string.setup_communications_sms_hint,
+                R.string.setup_communications_allow
+            ) {
+                communicationsPermission.launch(Manifest.permission.READ_SMS)
+            },
+            PermissionStep(
+                R.string.setup_communications_contacts,
+                status(hasPermission(Manifest.permission.READ_CONTACTS)),
+                R.string.setup_communications_contacts_hint,
+                R.string.setup_communications_allow
+            ) {
+                communicationsPermission.launch(Manifest.permission.READ_CONTACTS)
             },
             PermissionStep(R.string.setup_notifications, status(notificationsEnabled), R.string.setup_notifications_hint) {
                 openSettings(

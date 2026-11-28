@@ -316,6 +316,35 @@ service cloud.firestore {
           && request.resource.data.takenAt is timestamp;
       }
 
+      match /{communicationsCollection}/{entryId} {
+        function activeCommunicationsPair() {
+          return communicationsCollection in ["calls", "sms"]
+            && familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        function validCommunicationsEntry() {
+          let entry = request.resource.data;
+          return entry.address is string
+            && entry.displayName is string
+            && entry.timestamp is timestamp
+            && (
+              (communicationsCollection == "calls"
+                && entry.keys().hasOnly(["address", "displayName", "timestamp", "direction", "durationSeconds"])
+                && entry.direction in ["incoming", "outgoing", "missed", "rejected", "blocked",
+                  "voicemail", "answered_externally", "other"]
+                && entry.durationSeconds is int && entry.durationSeconds >= 0)
+              || (communicationsCollection == "sms"
+                && entry.keys().hasOnly(["address", "displayName", "timestamp", "direction", "body"])
+                && entry.direction in ["sent", "received"] && entry.body is string)
+            );
+        }
+
+        allow read: if activeCommunicationsPair() && isParent(familyId);
+        allow create: if activeCommunicationsPair() && isChild(familyId) && validCommunicationsEntry();
+        allow update, delete: if false;
+      }
+
       match /notifications/{notificationId} {
         function activePair() {
           return familyData(familyId).get("active", true) == true
