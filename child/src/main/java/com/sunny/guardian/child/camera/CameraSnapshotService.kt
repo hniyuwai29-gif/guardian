@@ -13,6 +13,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.lifecycle.awaitInstance
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -97,7 +98,7 @@ class CameraSnapshotService : LifecycleService() {
             "back" -> CameraSelector.DEFAULT_BACK_CAMERA
             else -> return R.string.camera_failed
         }
-        val cameraProvider = cameraProvider()
+        val cameraProvider = ProcessCameraProvider.awaitInstance(this)
         check(CameraRequest.allowed(this))
         provider = cameraProvider
         val resolution = ResolutionSelector.Builder()
@@ -129,14 +130,6 @@ class CameraSnapshotService : LifecycleService() {
         pending = null
         return R.string.camera_finished
     }
-
-    private suspend fun cameraProvider(): ProcessCameraProvider =
-        suspendCancellableCoroutine { continuation ->
-            val future = ProcessCameraProvider.getInstance(this)
-            future.addListener({
-                if (continuation.isActive) continuation.resumeWith(runCatching { future.get() })
-            }, ContextCompat.getMainExecutor(this))
-        }
 
     private suspend fun takePicture(imageCapture: ImageCapture, file: File): Timestamp =
         suspendCancellableCoroutine { continuation ->

@@ -47,7 +47,6 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.lifecycle.service)
-    implementation(libs.guava.listenable.future)
 
     implementation(platform(libs.androidx.compose.bom))
 
