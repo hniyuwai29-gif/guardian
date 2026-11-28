@@ -1,0 +1,127 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function familyPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
+
+    function familyData(familyId) {
+      return get(familyPath(familyId)).data;
+    }
+
+    function isParent(familyId) {
+      return signedIn()
+        && familyData(familyId).parentUid == request.auth.uid;
+    }
+
+    function isChild(familyId) {
+      return signedIn()
+        && familyData(familyId).childDeviceId == request.auth.uid;
+    }
+
+    // --------------------------------
+    // Family document
+    // --------------------------------
+
+    match /families/{familyId} {
+
+      allow create: if signedIn()
+
+        && request.resource.data.keys().hasOnly([
+          "familyId",
+          "parentUid",
+          "childDeviceId"
+        ])
+
+        && request.resource.data.familyId == familyId
+
+        && request.resource.data.parentUid == request.auth.uid
+
+        && request.resource.data.childDeviceId == "";
+
+      // Parent, paired child, or an authenticated
+      // user holding the high-entropy family QR ID
+      // can retrieve an unpaired family.
+      allow get: if signedIn()
+        && (
+          isParent(familyId)
+          || isChild(familyId)
+          || resource.data.childDeviceId == ""
+        );
+
+      allow list: if false;
+
+      // One-time child claim.
+      allow update: if signedIn()
+
+        && resource.data.childDeviceId == ""
+
+        && request.auth.uid != resource.data.parentUid
+
+        && request.resource.data.parentUid
+          == resource.data.parentUid
+
+        && request.resource.data.familyId
+          == resource.data.familyId
+
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(["childDeviceId"])
+
+        && request.resource.data.childDeviceId
+          == request.auth.uid;
+
+      allow delete: if false;
+
+      // --------------------------------
+      // Usage reports
+      // --------------------------------
+
+      match /usageReports/{reportId} {
+
+        allow read: if isParent(familyId);
+
+        allow create, update: if isChild(familyId)
+
+          && request.resource.data.date is string
+
+          && request.resource.data.appPackage is string
+
+          && request.resource.data.minutesUsed is int
+
+          && request.resource.data.minutesUsed >= 0
+
+          && request.resource.data.keys().hasOnly([
+            "date",
+            "appPackage",
+            "minutesUsed"
+          ]);
+
+        allow delete: if false;
+      }
+
+      // --------------------------------
+      // Parental control rules
+      // --------------------------------
+
+      match /rules/{ruleId} {
+
+        allow read: if isParent(familyId)
+          || isChild(familyId);
+
+        allow create, update: if isParent(familyId);
+
+        allow delete: if false;
+      }
+
+      // Other collections remain closed
+      // until their individual features are implemented.
+    }
+  }
+}
