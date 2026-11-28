@@ -667,6 +667,22 @@ fun UsageGuideScreen(
             ) {
                 Text("Stop Usage Tracking")
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            context,
+                            com.sunny.guardian.child.location.LocationSharingActivity::class.java
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Location Sharing Settings")
+            }
         }
     }
 }
