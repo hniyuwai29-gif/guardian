@@ -31,6 +31,7 @@ dependencies {
     // Firebase services
     api(libs.firebase.auth)
     api(libs.firebase.firestore)
+    api(libs.firebase.storage)
     api(libs.firebase.messaging)
 
     // Kotlin Coroutines

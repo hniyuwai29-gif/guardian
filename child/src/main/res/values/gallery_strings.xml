@@ -1,0 +1,11 @@
+<resources>
+    <string name="gallery_title">ဓာတ်ပုံမျှဝေခြင်း</string>
+    <string name="gallery_disclosure">ခွင့်ပြုထားသော မကြာသေးမီက ဓာတ်ပုံများကို ချိတ်ဆက်ထားသည့် မိဘထံ မျှဝေပါမည်။</string>
+    <string name="gallery_active">ဓာတ်ပုံမျှဝေမှု ဖွင့်ထားသည်</string>
+    <string name="gallery_inactive">ဓာတ်ပုံမျှဝေမှု ပိတ်ထားသည်</string>
+    <string name="gallery_unavailable">ဓာတ်ပုံမျှဝေမှုကို လောလောဆယ် အသုံးမပြုနိုင်ပါ</string>
+    <string name="gallery_enable">ဓာတ်ပုံမျှဝေမှု ဖွင့်မည်</string>
+    <string name="gallery_disable">ဓာတ်ပုံမျှဝေမှု ရပ်မည်</string>
+    <string name="gallery_permissions">ဓာတ်ပုံများနှင့် အသိပေးချက်များအတွက် ခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
+    <string name="gallery_settings">အက်ပ် ဆက်တင်များ ဖွင့်မည်</string>
+</resources>

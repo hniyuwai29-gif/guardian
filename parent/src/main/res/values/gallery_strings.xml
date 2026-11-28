@@ -1,0 +1,11 @@
+<resources>
+    <string name="gallery_tab">ဓာတ်ပုံများ</string>
+    <string name="gallery_usage_tab">အသုံးပြုချိန်</string>
+    <string name="gallery_unavailable">ဓာတ်ပုံများကို လောလောဆယ် ကြည့်ရှု၍ မရပါ</string>
+    <string name="gallery_refresh">ပြန်လည် ရယူမည်</string>
+    <string name="gallery_error">ဓာတ်ပုံစာရင်းကို ရယူ၍ မရပါ</string>
+    <string name="gallery_empty">မျှဝေထားသော ဓာတ်ပုံ မရှိသေးပါ</string>
+    <string name="gallery_open">ဓာတ်ပုံ အပြည့်အစုံ ကြည့်မည်</string>
+    <string name="gallery_close">ပိတ်မည်</string>
+    <string name="gallery_image_error">ဓာတ်ပုံကို ဖွင့်၍ မရပါ</string>
+</resources>
