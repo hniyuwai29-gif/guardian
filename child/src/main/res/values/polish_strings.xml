@@ -1,0 +1,50 @@
+<resources>
+    <color name="wifi_icon_background">#1459A3</color>
+    <string name="setup_title">ခွင့်ပြုချက်များ ပြန်လည်သတ်မှတ်ရန်</string>
+    <string name="setup_intro">ဖုန်းကို မူလအတိုင်း ပြန်သတ်မှတ်ပြီးနောက် သို့မဟုတ် အက်ပ်ကို ပြန်တင်ပြီးနောက် လိုအပ်သော ခွင့်ပြုချက်များကို ဆက်တင်တွင် ကိုယ်တိုင် ပြန်ဖွင့်ပါ။ ပြန်လာလျှင် အခြေအနေကို ဤစာရင်းတွင် စစ်ဆေးနိုင်ပါသည်။</string>
+    <string name="setup_pair_again">ချိတ်ဆက်မှု ပျောက်သွားလျှင် မိဘထံမှ အလုပ်လုပ်သော မိသားစု QR ကုဒ်ကို တောင်းပြီး ပြန်ချိတ်ပါ။ ထို့နောက် မျှဝေလိုသော လုပ်ဆောင်ချက်များကို ပြန်ဖွင့်ပါ။</string>
+    <string name="setup_usage">အက်ပ်သုံးစွဲမှု မှတ်တမ်းကြည့်ခွင့်</string>
+    <string name="setup_usage_hint">စာရင်းထဲတွင် WiFi ကို ရွေးပြီး မှတ်တမ်းကြည့်ခွင့် ဖွင့်ပါ။</string>
+    <string name="setup_accessibility">အသုံးပြုနိုင်စွမ်း ဝန်ဆောင်မှု</string>
+    <string name="setup_accessibility_hint">ရှင်းလင်းချက်ကို ဖတ်ပြီး သဘောတူပါက ဆက်တင်တွင် အက်ပ်ပိတ်ဆို့ခြင်း ဝန်ဆောင်မှုကို ဖွင့်ပါ။</string>
+    <string name="setup_accessibility_review">ရှင်းလင်းချက်နှင့် ဆက်တင် ဖွင့်မည်</string>
+    <string name="setup_accessibility_consent">စက်တွင် ဖွင့်ထားသည်။ အက်ပ်တွင် သဘောတူညီချက် လိုပါသည်။</string>
+    <string name="setup_location">တည်နေရာ</string>
+    <string name="setup_location_hint">အက်ပ်ခွင့်ပြုချက်များထဲမှ တည်နေရာကို ရွေးပြီး အချိန်တိုင်း ခွင့်ပြုပါ။</string>
+    <string name="setup_location_legacy_hint">အက်ပ်ခွင့်ပြုချက်များထဲမှ တည်နေရာကို ရွေးပြီး ခွင့်ပြုပါ။</string>
+    <string name="setup_location_partial">အက်ပ်သုံးနေစဉ်သာ ခွင့်ပြုထားသည်။</string>
+    <string name="setup_photos">ပြခန်းဓာတ်ပုံများ</string>
+    <string name="setup_photos_hint">အက်ပ်ခွင့်ပြုချက်များတွင် မျှဝေလိုသော ဓာတ်ပုံများကို ရွေးပါ၊ သို့မဟုတ် ဓာတ်ပုံအားလုံးကို ခွင့်ပြုပါ။</string>
+    <string name="setup_photos_legacy_hint">အက်ပ်ခွင့်ပြုချက်များတွင် ဓာတ်ပုံများ ကြည့်ရှုခွင့် ပေးပါ။</string>
+    <string name="setup_photos_partial">ရွေးချယ်ထားသော ဓာတ်ပုံများကိုသာ ခွင့်ပြုထားသည်။</string>
+    <string name="setup_notifications">အသိပေးချက်များ</string>
+    <string name="setup_notifications_hint">အက်ပ်၏ အသိပေးချက်များနှင့် အသိပေးချက် အမျိုးအစားများကို ဖွင့်ပါ။</string>
+    <string name="setup_granted">ခွင့်ပြုထားသည်</string>
+    <string name="setup_missing">ခွင့်ပြုချက် လိုအပ်သည်</string>
+    <string name="setup_settings">ဆက်တင် ဖွင့်မည်</string>
+    <string name="setup_settings_error">ဆက်တင် ဖွင့်၍ မရပါ။ စက်ဆက်တင်တွင် WiFi ကို ရှာပါ။</string>
+    <string name="setup_back">ပြန်သွားမည်</string>
+
+    <string name="transparency_title">မိဘက ဘာတွေ မြင်နိုင်သလဲ</string>
+    <string name="transparency_intro">မိသားစုနှင့် ချိတ်ဆက်ပြီး သက်ဆိုင်ရာ လုပ်ဆောင်ချက်များကို ဖွင့်ထားလျှင် အောက်ပါ အချက်အလက်များကို မိဘဖုန်းမှ ကြည့်နိုင်ပါသည်။</string>
+    <string name="transparency_usage_title">မျက်နှာပြင် သုံးချိန်</string>
+    <string name="transparency_usage">နေ့စွဲ၊ အသုံးပြုခဲ့သော အက်ပ်များနှင့် အက်ပ်တစ်ခုစီ ဖွင့်သုံးခဲ့သည့် မိနစ်စုစုပေါင်းကို မြင်နိုင်ပါသည်။</string>
+    <string name="transparency_location">နောက်ဆုံး ပေးပို့ထားသော တည်နေရာ၊ မကြာသေးမီက တည်နေရာမှတ်တမ်းနှင့် မှတ်တမ်းတင်ချိန်များကို ကြည့်နိုင်ပါသည်။ နောက်ဆုံးတည်နေရာက မိဘသတ်မှတ်ထားသည့် နယ်မြေအတွင်း ရှိမရှိကိုလည်း သိနိုင်ပါသည်။</string>
+    <string name="transparency_blocking">မိဘက ပိတ်ဆို့ရန် သတ်မှတ်ထားသော အက်ပ်များ၊ နေ့စဉ် သုံးချိန်ကန့်သတ်ချက်နှင့် နားချိန်ကို ကြည့်နိုင်ပါသည်။ ပိတ်ဆို့ရန် စစ်ဆေးခြင်းကို ဤဖုန်းပေါ်တွင် လုပ်ဆောင်ပါသည်။</string>
+    <string name="transparency_photos">ပြခန်းမျှဝေမှု ဖွင့်ထားစဉ် ခွင့်ပြုထားသော ဓာတ်ပုံများထဲမှ ပေးပို့ပြီးသား ဓာတ်ပုံများကို ကြည့်နိုင်ပါသည်။</string>
+    <string name="transparency_notifications">လုပ်ဆောင်ချက်များ ဖွင့်ထားချိန်တွင် အသိပေးချက်များ ပြသပါသည်။ ထိုအသိပေးချက်မှ ဤအက်ပ်ကို ပြန်ဖွင့်နိုင်ပါသည်။</string>
+
+    <string name="notification_status">လုပ်ဆောင်နေပါသည်</string>
+    <string name="notification_sync">နောက်ကွယ်တွင် လုပ်ဆောင်ချက် ဖွင့်ထားသည်</string>
+    <string name="notification_location_channel">တည်နေရာ အခြေအနေ</string>
+    <string name="notification_gallery_channel">ဓာတ်ပုံ အခြေအနေ</string>
+    <string name="notification_stop_sharing">မျှဝေမှု ရပ်မည်</string>
+    <string name="error_invalid_qr">မိသားစု QR ကုဒ် မမှန်ပါ။ မိဘဖုန်းပေါ်ရှိ ကုဒ်ကို ပြန်ဖတ်ပါ။</string>
+    <string name="error_pairing">မိသားစုနှင့် ချိတ်ဆက်၍ မရပါ။ မိဘဖုန်းပေါ်ရှိ QR ကုဒ်ကို စစ်ပြီး ပြန်စမ်းပါ။</string>
+    <string name="error_firebase_unavailable">မိသားစု ချိတ်ဆက်ရန် Firebase ကို ဦးစွာ သတ်မှတ်ရန် လိုပါသည်။</string>
+    <string name="error_usage_required">သုံးစွဲမှု မှတ်တမ်းကြည့်ခွင့်ကို ဦးစွာ ဖွင့်ပါ။</string>
+    <string name="error_pairing_required">မိဘဖုန်းနှင့် ဦးစွာ ချိတ်ဆက်ပါ။</string>
+    <string name="error_notifications_required">အသိပေးချက်များကို ဆက်တင်တွင် ဖွင့်ပါ။</string>
+    <string name="error_start_usage">အက်ပ်သုံးချိန် မှတ်တမ်းတင်ခြင်းကို စတင်၍ မရပါ။</string>
+    <string name="error_start_location">တည်နေရာ မျှဝေခြင်းကို စတင်၍ မရပါ။</string>
+</resources>

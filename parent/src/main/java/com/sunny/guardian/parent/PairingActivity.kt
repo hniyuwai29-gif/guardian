@@ -88,8 +88,7 @@ class PairingActivity : ComponentActivity() {
 
             } catch (exception: Exception) {
                 errorMessage =
-                    exception.localizedMessage
-                        ?: "Unable to create pairing QR code"
+                    "တွဲချိတ်ရန် QR ကုဒ် ဖန်တီး၍ မရပါ။"
             } finally {
                 loading = false
             }
@@ -181,7 +180,7 @@ fun PairingScreen(
                             )
 
                             Button(onClick = onRetry) {
-                                Text("Try again")
+                                Text("ပြန်စမ်းမည်")
                             }
                         }
 

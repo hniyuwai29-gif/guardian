@@ -186,8 +186,7 @@ fun UsageDashboardScreen(
         } catch (exception: Exception) {
 
             errorMessage =
-                exception.localizedMessage
-                    ?: "Unable to load usage reports"
+                "အက်ပ်သုံးချိန် အစီရင်ခံစာများ ရယူ၍ မရပါ။"
 
         } finally {
 
@@ -371,7 +370,7 @@ fun UsageDashboardScreen(
                             }
                         }
                     ) {
-                        Text("Try again")
+                        Text("ပြန်စမ်းမည်")
                     }
                 }
             }

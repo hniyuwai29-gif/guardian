@@ -23,7 +23,7 @@ import com.sunny.guardian.child.R
 import java.util.concurrent.TimeUnit
 
 internal object GallerySync {
-    private const val CHANNEL = "gallery_sharing"
+    const val CHANNEL = "gallery_sharing"
     private const val NOTIFICATION = 901
     private const val WORK = "gallery_sharing"
     const val FAMILY_ID = "family_id"
@@ -62,7 +62,7 @@ internal object GallerySync {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
-                CHANNEL, context.getString(R.string.gallery_title), NotificationManager.IMPORTANCE_LOW
+                CHANNEL, context.getString(R.string.notification_gallery_channel), NotificationManager.IMPORTANCE_LOW
             )
         )
         val openApp = PendingIntent.getActivity(
@@ -73,8 +73,8 @@ internal object GallerySync {
             NOTIFICATION,
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_gallery)
-                .setContentTitle(context.getString(R.string.gallery_active))
-                .setContentText(context.getString(R.string.gallery_disclosure))
+                .setContentTitle(context.getString(R.string.notification_status))
+                .setContentText(context.getString(R.string.notification_sync))
                 .setContentIntent(openApp)
                 .setOngoing(true)
                 .build()

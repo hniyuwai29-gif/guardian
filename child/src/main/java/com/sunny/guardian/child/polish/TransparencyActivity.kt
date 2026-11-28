@@ -1,0 +1,75 @@
+package com.sunny.guardian.child.polish
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.sunny.guardian.child.R
+
+class TransparencyActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            PolishScreen(R.string.transparency_title, onBack = { finish() }) {
+                Text(stringResource(R.string.transparency_intro))
+                PolishCard(R.string.transparency_usage_title) {
+                    Text(stringResource(R.string.transparency_usage))
+                }
+                PolishCard(R.string.setup_location) {
+                    Text(stringResource(R.string.transparency_location))
+                }
+                PolishCard(R.string.app_blocking_title) {
+                    Text(stringResource(R.string.transparency_blocking))
+                }
+                PolishCard(R.string.setup_photos) {
+                    Text(stringResource(R.string.transparency_photos))
+                }
+                Text(stringResource(R.string.transparency_notifications))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PolishScreen(title: Int, onBack: () -> Unit, content: @Composable () -> Unit) {
+    MaterialTheme {
+        Surface(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                TextButton(onClick = onBack) {
+                    Text(stringResource(R.string.setup_back))
+                }
+                Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PolishCard(title: Int, content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}

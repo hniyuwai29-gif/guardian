@@ -2,6 +2,9 @@ package com.sunny.guardian.child.blocking
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
+import android.content.Context
+import android.content.ActivityNotFoundException
+import android.widget.Toast
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -53,7 +56,11 @@ class AppBlockingGuideActivity : ComponentActivity() {
                         ))
                         Button(onClick = {
                             setConsent(true)
-                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            try {
+                                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(this@AppBlockingGuideActivity, R.string.setup_settings_error, Toast.LENGTH_LONG).show()
+                            }
                         }) {
                             Text(stringResource(
                                 if (consentGranted) R.string.app_blocking_open_settings else R.string.app_blocking_agree
@@ -75,14 +82,19 @@ class AppBlockingGuideActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val service = ComponentName(this, AppBlockingService::class.java)
-        serviceEnabled = getSystemService(AccessibilityManager::class.java)
-            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { ComponentName(it.resolveInfo.serviceInfo.packageName, it.resolveInfo.serviceInfo.name) == service }
+        serviceEnabled = isAppBlockingServiceEnabled(this)
     }
 
     private fun setConsent(granted: Boolean) {
         preferences.edit().putBoolean(BLOCKING_CONSENT, granted).apply()
         consentGranted = granted
     }
+}
+
+
+internal fun isAppBlockingServiceEnabled(context: Context): Boolean {
+    val service = ComponentName(context, AppBlockingService::class.java)
+    return context.getSystemService(AccessibilityManager::class.java)
+        .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        .any { ComponentName(it.resolveInfo.serviceInfo.packageName, it.resolveInfo.serviceInfo.name) == service }
 }

@@ -21,7 +21,7 @@ class LocationForegroundService : Service() {
 
     companion object {
 
-        private const val CHANNEL_ID =
+        internal const val CHANNEL_ID =
             "guardian_location_channel"
 
         private const val NOTIFICATION_ID = 4001
@@ -118,11 +118,11 @@ class LocationForegroundService : Service() {
 
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Guardian Location Sharing",
+                getString(R.string.notification_location_channel),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description =
-                    "Visible notification while location sharing is active"
+                    getString(R.string.notification_sync)
                 setShowBadge(false)
             }
 
@@ -167,9 +167,9 @@ class LocationForegroundService : Service() {
             CHANNEL_ID
         )
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Guardian Location Sharing")
+            .setContentTitle(getString(R.string.notification_status))
             .setContentText(
-                "Location sharing is active and visible."
+                getString(R.string.notification_sync)
             )
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
@@ -177,7 +177,7 @@ class LocationForegroundService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "Stop sharing",
+                getString(R.string.notification_stop_sharing),
                 stopPendingIntent
             )
             .build()

@@ -1,0 +1,146 @@
+package com.sunny.guardian.child.polish
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import com.sunny.guardian.child.FamilyPreferences
+import com.sunny.guardian.child.R
+import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
+import com.sunny.guardian.child.blocking.BLOCKING_CONSENT
+import com.sunny.guardian.child.blocking.isAppBlockingServiceEnabled
+import com.sunny.guardian.child.gallery.GallerySync
+import com.sunny.guardian.child.location.LocationForegroundService
+import com.sunny.guardian.child.usage.UsageStatsCollector
+import com.sunny.guardian.child.usage.UsageTrackingConfig
+
+class ChildSetupActivity : ComponentActivity() {
+    private var permissions by mutableStateOf<List<PermissionStep>>(emptyList())
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            PolishScreen(R.string.setup_title, onBack = { finish() }) {
+                Text(stringResource(R.string.setup_intro))
+                permissions.forEach { step -> PermissionCard(step) }
+                Text(stringResource(R.string.setup_pair_again))
+                Button(onClick = { startActivity(Intent(this@ChildSetupActivity, TransparencyActivity::class.java)) }) {
+                    Text(stringResource(R.string.transparency_title))
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val appSettings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        val usageAccess = UsageStatsCollector(this).hasUsageAccess()
+        val accessibility = isAppBlockingServiceEnabled(this)
+        val accessibilityConsent = FamilyPreferences.preferences(this).getBoolean(BLOCKING_CONSENT, false)
+        val foregroundLocation = hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ||
+            hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        val backgroundLocation = Build.VERSION.SDK_INT < 29 ||
+            hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        val notifications = getSystemService(NotificationManager::class.java)
+        val requiredChannels = listOf(
+            UsageTrackingConfig.NOTIFICATION_CHANNEL_ID,
+            LocationForegroundService.CHANNEL_ID,
+            GallerySync.CHANNEL
+        )
+        val notificationsEnabled = notifications.areNotificationsEnabled() && requiredChannels.none { id ->
+            notifications.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE
+        }
+
+        permissions = listOf(
+            PermissionStep(R.string.setup_usage, status(usageAccess), R.string.setup_usage_hint) {
+                openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appSettings)
+            },
+            PermissionStep(
+                R.string.setup_accessibility,
+                if (accessibility && !accessibilityConsent) R.string.setup_accessibility_consent else status(accessibility),
+                R.string.setup_accessibility_hint,
+                R.string.setup_accessibility_review
+            ) {
+                startActivity(Intent(this, AppBlockingGuideActivity::class.java))
+            },
+            PermissionStep(
+                R.string.setup_location,
+                if (foregroundLocation && !backgroundLocation) R.string.setup_location_partial else status(foregroundLocation),
+                if (Build.VERSION.SDK_INT >= 29) R.string.setup_location_hint else R.string.setup_location_legacy_hint
+            ) {
+                openSettings(appSettings)
+            },
+            PermissionStep(
+                R.string.setup_photos,
+                if (GallerySync.hasMediaAccess(this) && !hasPermission(GallerySync.mediaPermission)) {
+                    R.string.setup_photos_partial
+                } else {
+                    status(GallerySync.hasMediaAccess(this))
+                },
+                if (Build.VERSION.SDK_INT >= 34) R.string.setup_photos_hint else R.string.setup_photos_legacy_hint
+            ) {
+                openSettings(appSettings)
+            },
+            PermissionStep(R.string.setup_notifications, status(notificationsEnabled), R.string.setup_notifications_hint) {
+                openSettings(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                    appSettings
+                )
+            }
+        )
+    }
+
+    private fun hasPermission(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun openSettings(intent: Intent, fallback: Intent? = null) {
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            if (fallback != null) {
+                openSettings(fallback)
+            } else {
+                Toast.makeText(this, R.string.setup_settings_error, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun status(granted: Boolean): Int =
+        if (granted) R.string.setup_granted else R.string.setup_missing
+}
+
+private data class PermissionStep(
+    val title: Int,
+    val status: Int,
+    val hint: Int,
+    val actionLabel: Int = R.string.setup_settings,
+    val onOpen: () -> Unit
+)
+
+@Composable
+private fun PermissionCard(step: PermissionStep) {
+    PolishCard(step.title) {
+        Text(stringResource(step.status), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(step.hint))
+        Button(onClick = step.onOpen) {
+            Text(stringResource(step.actionLabel))
+        }
+    }
+}

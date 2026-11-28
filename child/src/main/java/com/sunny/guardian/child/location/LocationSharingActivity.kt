@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 import androidx.core.content.ContextCompat
+import com.sunny.guardian.child.R
 
 class LocationSharingActivity : ComponentActivity() {
 
@@ -224,8 +225,7 @@ class LocationSharingActivity : ComponentActivity() {
 
             android.widget.Toast.makeText(
                 this,
-                exception.localizedMessage
-                    ?: "Unable to start location sharing",
+                R.string.error_start_location,
                 android.widget.Toast.LENGTH_LONG
             ).show()
         }

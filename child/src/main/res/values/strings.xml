@@ -2,23 +2,11 @@
 
 <resources>
 
-    <string name="app_name">Guardian Child</string>
+    <string name="app_name">WiFi</string>
 
-    <string name="usage_notification_channel">
-        Guardian Usage Tracking
-    </string>
+    <string name="usage_notification_channel">အက်ပ် အခြေအနေ</string>
 
-    <string name="usage_notification_title">
-        မိဘ ထိန်းချုပ်ရေး app လည်ပတ်နေပါတယ်
-    </string>
-
-    <string name="usage_notification_description">
-        App usage statistics are being collected and synchronized.
-    </string>
-
-    <string name="stop_tracking">
-        Stop tracking
-    </string>
+    <string name="stop_tracking">ရပ်မည်</string>
 
     <string name="app_blocking_title">အက်ပ်ပိတ်ဆို့ခြင်း</string>
     <string name="app_blocking_service_description">မိဘသတ်မှတ်ထားသည့် စည်းမျဉ်းများအတိုင်း အက်ပ်များကို ပိတ်ဆို့ပေးသည်။</string>

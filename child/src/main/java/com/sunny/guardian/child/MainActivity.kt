@@ -33,17 +33,25 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 
 import androidx.compose.runtime.*
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 import androidx.core.content.ContextCompat
+
+import com.google.firebase.FirebaseApp
+import com.sunny.guardian.child.polish.ChildSetupActivity
+import com.sunny.guardian.child.polish.TransparencyActivity
+import kotlinx.coroutines.CancellationException
 
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -84,13 +92,9 @@ class MainActivity : ComponentActivity() {
                 pendingFamilyId = parsePairingQr(contents)
                 pairingError = null
 
-            } catch (exception: Exception) {
-
+            } catch (_: IllegalArgumentException) {
                 pendingFamilyId = null
-
-                pairingError =
-                    exception.localizedMessage
-                        ?: "Invalid Guardian QR code"
+                pairingError = getString(R.string.error_invalid_qr)
             }
         }
 
@@ -228,6 +232,10 @@ class MainActivity : ComponentActivity() {
 
             try {
 
+                if (FirebaseApp.getApps(this@MainActivity).isEmpty()) {
+                    pairingError = getString(R.string.error_firebase_unavailable)
+                    return@launch
+                }
                 val repository = PairingRepository()
 
                 // Authenticate the child anonymously.
@@ -252,11 +260,10 @@ class MainActivity : ComponentActivity() {
                     Toast.LENGTH_LONG
                 ).show()
 
-            } catch (exception: Exception) {
-
-                pairingError =
-                    exception.localizedMessage
-                        ?: "Unable to pair with family"
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                pairingError = getString(R.string.error_pairing)
 
             } finally {
 
@@ -285,7 +292,7 @@ class MainActivity : ComponentActivity() {
 
             Toast.makeText(
                 this,
-                "Unable to open Usage Access settings",
+                R.string.setup_settings_error,
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -301,7 +308,7 @@ class MainActivity : ComponentActivity() {
 
             Toast.makeText(
                 this,
-                "Please grant Usage Access first",
+                R.string.error_usage_required,
                 Toast.LENGTH_LONG
             ).show()
 
@@ -312,16 +319,24 @@ class MainActivity : ComponentActivity() {
 
             Toast.makeText(
                 this,
-                "Pair with a parent phone first",
+                R.string.error_pairing_required,
                 Toast.LENGTH_LONG
             ).show()
 
             return
         }
 
-        UsageTrackingScheduler.schedule(this)
+        try {
+            UsageForegroundService.start(this)
+        } catch (_: IllegalStateException) {
+            Toast.makeText(this, R.string.error_start_usage, Toast.LENGTH_LONG).show()
+            return
+        } catch (_: SecurityException) {
+            Toast.makeText(this, R.string.error_start_usage, Toast.LENGTH_LONG).show()
+            return
+        }
 
-        UsageForegroundService.start(this)
+        UsageTrackingScheduler.schedule(this)
 
         Toast.makeText(
             this,
@@ -365,6 +380,8 @@ fun ChildPairingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
 
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -375,6 +392,8 @@ fun ChildPairingScreen(
                 text = "Guardian Child",
                 style = MaterialTheme.typography.headlineMedium
             )
+
+            ChildHelpLinks()
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -512,7 +531,7 @@ fun UsageGuideScreen(
     }
 
     val context =
-        androidx.compose.ui.platform.LocalContext.current
+        LocalContext.current
 
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(
@@ -524,7 +543,7 @@ fun UsageGuideScreen(
             } else {
                 Toast.makeText(
                     context,
-                    "Notification permission is required for visible tracking",
+                    R.string.error_notifications_required,
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -550,6 +569,8 @@ fun UsageGuideScreen(
                 text = "Guardian Child",
                 style = MaterialTheme.typography.headlineMedium
             )
+
+            ChildHelpLinks()
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -709,5 +730,22 @@ fun UsageGuideScreen(
                 Text("Location Sharing Settings")
             }
         }
+    }
+}
+
+@Composable
+private fun ChildHelpLinks() {
+    val context = LocalContext.current
+    OutlinedButton(
+        onClick = { context.startActivity(Intent(context, ChildSetupActivity::class.java)) },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(R.string.setup_title))
+    }
+    TextButton(
+        onClick = { context.startActivity(Intent(context, TransparencyActivity::class.java)) },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(R.string.transparency_title))
     }
 }

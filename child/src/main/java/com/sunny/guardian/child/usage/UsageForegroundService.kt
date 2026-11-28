@@ -76,7 +76,7 @@ class UsageForegroundService : Service() {
             ).apply {
 
                 description = getString(
-                    R.string.usage_notification_description
+                    R.string.notification_sync
                 )
 
                 setShowBadge(false)
@@ -127,12 +127,12 @@ class UsageForegroundService : Service() {
             this,
             UsageTrackingConfig.NOTIFICATION_CHANNEL_ID
         )
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_wifi_status)
             .setContentTitle(
-                getString(R.string.usage_notification_title)
+                getString(R.string.notification_status)
             )
             .setContentText(
-                getString(R.string.usage_notification_description)
+                getString(R.string.notification_sync)
             )
             .setContentIntent(openAppPendingIntent)
             .setOngoing(true)
