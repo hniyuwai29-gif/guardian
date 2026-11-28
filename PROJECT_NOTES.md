@@ -81,8 +81,15 @@ locations + safeZones matches. ChatGPT chose a coordinate/distance LIST
 instead of osmdroid — no map, no API key. Location sharing is explicit
 opt-in on the child phone with a persistent notification; Safe Zone status
 is computed on parent refresh, NOT a real-time geofence alert; 15-min
-interval is a minimum (Doze may delay). Build NOT verified here — first
-cloud build queued 20:45, still queued at 20:48.) → 7 App Blocking →
+interval is a minimum (Doze may delay). First cloud build FAILED
+2026-11-28 (all 5 latest runs): :core:compileDebugKotlin —
+firebase-auth-25.0.0 was compiled with Kotlin metadata 2.4.0 but the
+project used Kotlin 2.2.21. FIX: Kotlin 2.2.21 -> 2.4.0, pushed 21:50.
+User then said to use the best/highest version: Kotlin 2.4.0 -> 2.4.21
+(highest STABLE, verified 2026-11-28 — 2.5.0 is still pre-release RC2,
+GA planned Dec 2026), pushed 21:57. Push helper now skips unchanged files
+(git blob SHA compare) so one push triggers one CI run instead of 46.
+New build running; result pending.) → 7 App Blocking →
 8 Downtime + Limits → 9 Polish + Play Policy → 10 Test + Release.
 
 ## Code audit 2026-11-28 20:22 (steps 1–4, at user's request — "error မပါအောင်")
