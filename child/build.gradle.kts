@@ -51,7 +51,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     // Firebase Task await() support — REQUIRED by
-    // UsageUploadWorker (kotlinx.coroutines.tasks.await).
+    // UsageUploadWorker and LocationUploadWorker
+    // (kotlinx.coroutines.tasks.await).
     // :core declares it as implementation, so it is NOT
     // visible here transitively; it must be declared here.
     implementation(libs.kotlinx.coroutines.play.services)
@@ -62,6 +63,11 @@ dependencies {
     // QR scanner
     implementation(
         "com.journeyapps:zxing-android-embedded:4.3.0"
+    )
+
+    // Location services
+    implementation(
+        "com.google.android.gms:play-services-location:21.3.0"
     )
 
     // Activity lifecycle
