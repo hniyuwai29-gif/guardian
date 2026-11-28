@@ -1,0 +1,545 @@
+package com.sunny.guardian.parent
+
+import android.content.Intent
+import android.os.Bundle
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.item
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import androidx.compose.material3.*
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+import com.sunny.guardian.core.models.UsageReport
+import com.sunny.guardian.parent.usage.UsageDashboardConfig
+import com.sunny.guardian.parent.usage.UsageReportRepository
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private var currentFamilyId by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        currentFamilyId =
+            FamilyPreferences.getFamilyId(this)
+
+        setContent {
+            MaterialTheme {
+
+                val familyId = currentFamilyId
+
+                if (familyId.isNullOrBlank()) {
+
+                    PairingRequiredScreen(
+                        onPair = {
+                            openPairing()
+                        }
+                    )
+
+                } else {
+
+                    UsageDashboardScreen(
+                        familyId = familyId,
+                        onShowPairingQr = {
+                            openPairing()
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        currentFamilyId =
+            FamilyPreferences.getFamilyId(this)
+    }
+
+    private fun openPairing() {
+        startActivity(
+            Intent(this, PairingActivity::class.java)
+        )
+    }
+}
+
+@Composable
+private fun PairingRequiredScreen(
+    onPair: () -> Unit
+) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        Text(
+            text = "Guardian Parent",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "No family has been configured yet.",
+            style = MaterialTheme.typography.bodyLarge
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Button(onClick = onPair) {
+            Text("Create Family QR Code")
+        }
+    }
+}
+
+@Composable
+fun UsageDashboardScreen(
+    familyId: String,
+    onShowPairingQr: () -> Unit
+) {
+
+    val repository = remember {
+        UsageReportRepository()
+    }
+
+    val scope = rememberCoroutineScope()
+
+    var reports by remember {
+        mutableStateOf<List<UsageReport>>(emptyList())
+    }
+
+    var isLoading by remember {
+        mutableStateOf(true)
+    }
+
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var lastUpdated by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    suspend fun refreshData() {
+
+        isLoading = true
+        errorMessage = null
+
+        try {
+
+            reports = repository.getTodayUsage(familyId)
+
+            lastUpdated = java.text.SimpleDateFormat(
+                "HH:mm",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date())
+
+        } catch (exception: Exception) {
+
+            errorMessage =
+                exception.localizedMessage
+                    ?: "Unable to load usage reports"
+
+        } finally {
+
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(familyId) {
+
+        while (isActive) {
+
+            refreshData()
+
+            delay(
+                UsageDashboardConfig
+                    .REFRESH_INTERVAL_MILLIS
+            )
+        }
+    }
+
+    val totalMinutes = reports.sumOf {
+        it.minutesUsed
+    }
+
+    val topFiveApps = reports
+        .sortedByDescending { it.minutesUsed }
+        .take(5)
+
+    val today = repository.getTodayDate()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+
+                Text(
+                    text = "Guardian Parent",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "Child usage dashboard",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Button(
+                onClick = onShowPairingQr
+            ) {
+                Text("Pairing QR")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = "Today's usage · $today",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor =
+                    MaterialTheme.colorScheme.primaryContainer
+            )
+        ) {
+
+            Column(
+                modifier = Modifier.padding(20.dp)
+            ) {
+
+                Text(
+                    text = "Total screen usage",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = formatUsage(totalMinutes),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "${reports.size} applications reported"
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+
+            Button(
+                onClick = {
+                    scope.launch {
+                        refreshData()
+                    }
+                },
+                enabled = !isLoading
+            ) {
+                Text("Refresh")
+            }
+        }
+
+        when {
+
+            isLoading && reports.isEmpty() -> {
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            errorMessage != null -> {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+
+                    Text(
+                        text = errorMessage.orEmpty(),
+                        color = MaterialTheme.colorScheme.error
+                    )
+
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                refreshData()
+                            }
+                        }
+                    ) {
+                        Text("Try again")
+                    }
+                }
+            }
+
+            reports.isEmpty() -> {
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No usage reports available for today.")
+                }
+            }
+
+            else -> {
+
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+
+                    item {
+                        UsageBarChart(reports)
+                    }
+
+                    item {
+                        Text(
+                            text = "Top 5 Applications",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    items(topFiveApps.size) { index ->
+                        TopAppItem(
+                            rank = index + 1,
+                            report = topFiveApps[index]
+                        )
+                    }
+
+                    item {
+                        Text(
+                            text = lastUpdated?.let {
+                                "Last updated: $it"
+                            } ?: "Not updated yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun UsageBarChart(
+    reports: List<UsageReport>
+) {
+
+    val chartReports = reports
+        .sortedByDescending { it.minutesUsed }
+        .take(8)
+        .asReversed()
+
+    val maximumMinutes = (
+        chartReports.maxOfOrNull { it.minutesUsed } ?: 1
+    ).coerceAtLeast(1)
+
+    Card(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+
+            Text(
+                text = "Today's App Usage",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+
+                chartReports.forEach { report ->
+
+                    val barHeight =
+                        report.minutesUsed.toFloat() /
+                            maximumMinutes.toFloat() * 125f
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(190.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+
+                        Text(
+                            text = "${report.minutesUsed}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        Box(
+                            modifier = Modifier
+                                .width(24.dp)
+                                .height(
+                                    barHeight.coerceAtLeast(4f).dp
+                                )
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 6.dp,
+                                        topEnd = 6.dp
+                                    )
+                                )
+                                .background(
+                                    MaterialTheme.colorScheme.primary
+                                )
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = shortAppName(report.appPackage),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Usage in minutes · Top 8 applications",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+fun TopAppItem(
+    rank: Int,
+    report: UsageReport
+) {
+
+    Card(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Text(
+                text = "#$rank",
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+
+                Text(
+                    text = shortAppName(report.appPackage),
+                    fontWeight = FontWeight.Medium
+                )
+
+                Text(
+                    text = report.appPackage,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Text(
+                text = formatUsage(report.minutesUsed),
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+fun formatUsage(minutes: Int): String {
+
+    val hours = minutes / 60
+    val remainingMinutes = minutes % 60
+
+    return if (hours > 0) {
+        "${hours}h ${remainingMinutes}m"
+    } else {
+        "${remainingMinutes}m"
+    }
+}
+
+fun shortAppName(packageName: String): String {
+
+    return packageName
+        .substringAfterLast('.')
+        .take(10)
+        .ifBlank {
+            packageName.take(10)
+        }
+}
