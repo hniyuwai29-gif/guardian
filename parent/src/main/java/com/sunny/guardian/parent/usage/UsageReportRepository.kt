@@ -74,6 +74,13 @@ class UsageReportRepository {
             }
     }
 
+    suspend fun getSeenAppPackages(familyId: String): Set<String> =
+        firestore.collection("families").document(familyId)
+            .collection("usageReports").get().await()
+            .documents.mapNotNull { it.getString("appPackage") }
+            .filter { it.isNotBlank() }
+            .toSet()
+
     /**
      * Calculate total minutes across app reports.
      */

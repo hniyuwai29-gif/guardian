@@ -1,0 +1,219 @@
+package com.sunny.guardian.parent.blocking
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.sunny.guardian.core.firebase.PairingRepository
+import com.sunny.guardian.core.firebase.RuleRepository
+import com.sunny.guardian.parent.FamilyPreferences
+import com.sunny.guardian.parent.usage.UsageReportRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private val packageNamePattern = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+")
+
+class BlockedAppsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val familyId = FamilyPreferences.getFamilyId(this)?.takeIf { it.isNotBlank() }
+
+        setContent {
+            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    if (familyId == null) {
+                        Text(
+                            "မိသားစုနှင့် အရင်ချိတ်ဆက်ပါ။",
+                            modifier = Modifier.systemBarsPadding().padding(24.dp)
+                        )
+                    } else {
+                        BlockedAppsScreen(familyId)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlockedAppsScreen(familyId: String) {
+    val scope = rememberCoroutineScope()
+    val usageRepository = remember { UsageReportRepository() }
+    var savedApps by remember { mutableStateOf<Set<String>?>(null) }
+    var draftApps by rememberSaveable(familyId) { mutableStateOf<ArrayList<String>?>(null) }
+    val selectedApps = draftApps?.toSet().orEmpty()
+    var reportedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var input by rememberSaveable(familyId) { mutableStateOf("") }
+    var invalidInput by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var reportsFailed by remember { mutableStateOf(false) }
+    var loadAttempt by remember { mutableStateOf(0) }
+    var saving by remember { mutableStateOf(false) }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(familyId, loadAttempt) {
+        loadFailed = false
+        try {
+            PairingRepository().ensureAnonymousSignIn()
+            val apps = RuleRepository().getBlockedApps(familyId)
+            savedApps = apps.toSet()
+            if (draftApps == null) draftApps = ArrayList(apps)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            loadFailed = true
+        }
+    }
+
+    LaunchedEffect(familyId, savedApps != null, loadAttempt) {
+        if (savedApps == null) return@LaunchedEffect
+        reportsFailed = false
+        try {
+            reportedApps = usageRepository.getSeenAppPackages(familyId)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            reportsFailed = true
+        }
+    }
+
+    val canEdit = savedApps != null && !saving
+    Column(
+        modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 20.dp)
+    ) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Text("ပိတ်ဆို့မည့် အက်ပ်များ", style = MaterialTheme.typography.headlineSmall)
+                Text("ပိတ်ဆို့လိုသော ဂိမ်းနှင့် အခြားအက်ပ်များကို ရွေးပါ။")
+            }
+            if (savedApps == null) {
+                item {
+                    if (loadFailed) {
+                        Text("ပိတ်ဆို့ထားသော အက်ပ်စာရင်းကို ဖတ်၍ မရပါ။")
+                        TextButton(onClick = { loadAttempt++ }) { Text("ထပ်ကြိုးစားမည်") }
+                    } else {
+                        Text("ပိတ်ဆို့ထားသော အက်ပ်စာရင်းကို ဖတ်နေသည်…")
+                    }
+                }
+            } else {
+                item {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = {
+                            input = it
+                            invalidInput = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("အက်ပ် ပက်ကေ့ချ်အမည်") },
+                        placeholder = { Text("com.example.game") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        isError = invalidInput,
+                        enabled = canEdit,
+                        singleLine = true
+                    )
+                    if (invalidInput) Text("မှန်ကန်သော ပက်ကေ့ချ်အမည် ထည့်ပါ။")
+                    TextButton(
+                        enabled = canEdit && input.isNotBlank(),
+                        onClick = {
+                            val app = input.trim()
+                            invalidInput = !packageNamePattern.matches(app)
+                            if (!invalidInput) {
+                                draftApps = ArrayList(selectedApps + app)
+                                input = ""
+                                saveMessage = null
+                            }
+                        }
+                    ) {
+                        Text("စာရင်းထဲ ထည့်မည်")
+                    }
+                }
+                if (reportsFailed) {
+                    item {
+                        Text("အသုံးပြုမှု မှတ်တမ်းများကို ဖတ်၍ မရပါ။")
+                        TextButton(onClick = { loadAttempt++ }) { Text("ထပ်ကြိုးစားမည်") }
+                    }
+                }
+
+                val apps = (reportedApps + savedApps.orEmpty() + selectedApps).sorted()
+                items(apps, key = { it }) { app ->
+                    val checked = app in selectedApps
+                    Row(
+                        modifier = Modifier.fillMaxWidth().toggleable(
+                            value = checked,
+                            enabled = canEdit,
+                            role = Role.Checkbox,
+                            onValueChange = { shouldBlock ->
+                                draftApps = ArrayList(if (shouldBlock) selectedApps + app else selectedApps - app)
+                                saveMessage = null
+                            }
+                        ).padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null, enabled = canEdit)
+                        Text(app)
+                    }
+                }
+            }
+        }
+
+        saveMessage?.let { Text(it) }
+        Button(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            enabled = canEdit && selectedApps != savedApps,
+            onClick = {
+                saving = true
+                saveMessage = null
+                scope.launch {
+                    try {
+                        RuleRepository().updateBlockedApps(familyId, selectedApps.sorted())
+                        savedApps = selectedApps
+                        saveMessage = "ပိတ်ဆို့မည့် အက်ပ်စာရင်းကို သိမ်းပြီးပါပြီ။"
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (_: Exception) {
+                        saveMessage = "စာရင်းကို သိမ်း၍ မရပါ။ ထပ်ကြိုးစားပါ။"
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        ) {
+            Text(if (saving) "သိမ်းနေသည်…" else "စာရင်းသိမ်းမည်")
+        }
+    }
+}

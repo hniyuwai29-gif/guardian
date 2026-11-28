@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 import com.sunny.guardian.core.models.UsageReport
+import com.sunny.guardian.parent.blocking.BlockedAppsActivity
 import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
 import com.sunny.guardian.parent.usage.UsageReportRepository
@@ -240,6 +241,14 @@ fun UsageDashboardScreen(
             ) {
                 Text("Child Location")
             }
+        }
+
+        Button(
+            onClick = {
+                context.startActivity(Intent(context, BlockedAppsActivity::class.java))
+            }
+        ) {
+            Text("ပိတ်ဆို့မည့် အက်ပ်များ")
         }
 
         Spacer(modifier = Modifier.height(20.dp))

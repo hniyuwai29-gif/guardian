@@ -20,4 +20,16 @@
         Stop tracking
     </string>
 
+    <string name="app_blocking_title">အက်ပ်ပိတ်ဆို့ခြင်း</string>
+    <string name="app_blocking_service_description">မိဘရွေးထားသော အက်ပ်များ ဖွင့်သည့်အခါ ပိတ်ဆို့ပေးသည်။</string>
+    <string name="app_blocking_disclosure">Guardian သည် အက်ပ်ပိတ်ဆို့ရန် Android ၏ အသုံးပြုနိုင်စွမ်း ဝန်ဆောင်မှုကို သုံး၍ လက်ရှိဖွင့်ထားသော အက်ပ်၏ ပက်ကေ့ချ်အမည်ကို ဖတ်ပါသည်။ ထိုအမည်ကို ဤစက်ပေါ်တွင်သာ မိဘသတ်မှတ်ထားသော စာရင်းနှင့် တိုက်ဆိုင်စစ်ဆေးပါသည်။ ကိုက်ညီပါက ပိတ်ဆို့ထားကြောင်း ပြပြီး ပင်မမျက်နှာပြင်သို့ ပြန်ပို့ပါသည်။ ဤဝန်ဆောင်မှုမှ သိရှိသည့် အက်ပ်အမည်များကို သိမ်းဆည်းခြင်း၊ ပေးပို့ခြင်း သို့မဟုတ် မျှဝေခြင်း မရှိပါ။ မျက်နှာပြင်ပေါ်ရှိ စာသား၊ စကားဝှက်နှင့် ရိုက်နှိပ်ချက်များကို မဖတ်ပါ။ သဘောတူညီချက်ကို အချိန်မရွေး ပြန်ရုပ်သိမ်းနိုင်ပါသည်။</string>
+    <string name="app_blocking_instructions">သဘောတူပါက စက်ဆက်တင်ရှိ အသုံးပြုနိုင်စွမ်း ကဏ္ဍတွင် အက်ပ်ပိတ်ဆို့ခြင်း ဝန်ဆောင်မှုကို ရွေးပြီး ဖွင့်ပါ။</string>
+    <string name="app_blocking_on">အက်ပ်ပိတ်ဆို့ခြင်း ဖွင့်ထားသည်။</string>
+    <string name="app_blocking_off">အက်ပ်ပိတ်ဆို့ခြင်း ပိတ်ထားသည်။</string>
+    <string name="app_blocking_agree">သဘောတူပြီး ဆက်တင်ဖွင့်မည်</string>
+    <string name="app_blocking_open_settings">ဆက်တင်ဖွင့်မည်</string>
+    <string name="app_blocking_decline">သဘောမတူပါ</string>
+    <string name="app_blocking_withdraw">သဘောတူညီချက် ရုပ်သိမ်းမည်</string>
+    <string name="app_blocking_locked">ဤအက်ပ်ကို မိဘက ပိတ်ဆို့ထားသည်။</string>
+    <string name="app_blocking_go_home">ပင်မမျက်နှာပြင်သို့ ပြန်မည်</string>
 </resources>

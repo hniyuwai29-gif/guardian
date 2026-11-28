@@ -12,6 +12,10 @@
         android:hardwareAccelerated="true">
 
         <activity
+            android:name=".blocking.BlockedAppsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".PairingActivity"
             android:exported="false" />
 
