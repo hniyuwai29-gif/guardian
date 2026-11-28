@@ -1,0 +1,98 @@
+# Guardian — Project Notes (Sunny)
+
+## What this is
+Parental control app scaffold (step 1 of 10), written by ChatGPT web (GML Plus account)
+on 2026-11-28. Chat: https://chatgpt.com/c/6b0ac107-b8a4-83ec-9ed7-59dd33224a34
+
+## Structure
+- `:core` — shared models + Firebase helpers (package com.sunny.guardian.core)
+- `:parent` — parent app, applicationId com.sunny.guardian.parent
+- `:child` — child app, applicationId com.sunny.guardian.child
+- Kotlin + Jetpack Compose, minSdk 26, targetSdk 36, Gradle version catalog
+- Package placeholder: com.sunny.guardian — final app name/package to be chosen by the user later
+
+## Known gaps (do not ignore)
+1. **No `gradlew` / `gradlew.bat` scripts** — ChatGPT did not include them. Copy them
+   from a fresh Android Studio project, or build from inside Android Studio.
+2. **Build NOT verified here** — this sandbox cannot download Gradle dependencies
+   (same reason the earlier AAB build failed), so `./gradlew :parent:assembleDebug`
+   cannot be run here. Import into Android Studio on a real computer to verify.
+3. **No Firebase project yet** — `google-services.json` placeholders only. Create the
+   Firebase project (Auth + Firestore + FCM) and place the real files per FIREBASE_SETUP.md.
+4. **Firebase setup** — see FIREBASE_SETUP.md for the registration steps.
+
+## Build order (from PLAN.md)
+Step 1 scaffolding (done, ChatGPT web GML 2026-11-28) → 2 Data Models + Firebase Sync
+(done 2026-11-28, ChatGPT web GML — authoritative version adopted verbatim:
+Models.kt with Family/ChildDevice/UsageReport/LocationPoint/Rule/DowntimeSchedule
+using @PropertyName + Timestamp, rules at families/{familyId}/rules/current;
+RuleRepository.kt with suspend updateRule + observeRule returning StateFlow;
+coroutines 1.10.2 core + play-services in the version catalog. Sunny's earlier
+step-2 draft (GuardianRepository.kt) was REMOVED to avoid conflicts — ChatGPT's
+version is the only one. NOTE: the ChatGPT chat already contains an earlier
+partial step-2 attempt AND a Step 3 reply whose Models.kt adds childUid/pairing
+fields — do NOT use that Step 3 reply as-is; Step 3 must be written fresh.) →
+3 Child Usage Tracking (done 2026-11-28, ChatGPT web GML — fresh reply, saved
+verbatim except ChatGPT's own note applied: both R.mipmap.ic_launcher refs in
+UsageForegroundService.kt replaced with android.R.drawable.ic_dialog_info.
+Files: UsageTrackingConfig.kt, UsageStatsCollector.kt, UsageUploadWorker.kt,
+UsageTrackingScheduler.kt, UsageForegroundService.kt, child/build.gradle.kts
+(+WorkManager 2.11.0), child AndroidManifest.xml, strings.xml, MainActivity.kt
+(guide screen). Firestore path families/{familyId}/usageReports/{reportId},
+doc ID = date + SHA-256(package). FAMILY_ID is a placeholder
+"REPLACE_WITH_FAMILY_ID" until pairing (step 5) — uploads fail until then.
+Build NOT verified here (no Gradle downloads in sandbox).) → 4 Parent Dashboard
+(done 2026-11-28, ChatGPT web GML — fresh reply, saved verbatim except one
+fix by Sunny: added the missing `import androidx.compose.foundation.lazy.items`
+in parent MainActivity.kt — ChatGPT used `items(count = ...)` in the LazyColumn
+without importing it, which would not compile. Files: UsageDashboardConfig.kt,
+UsageReportRepository.kt, parent/build.gradle.kts (+coroutines-play-services),
+parent MainActivity.kt (bar chart top 8 + top 5 list, hourly refresh while
+screen is active + manual Refresh). Firestore rules snippet saved in
+FIREBASE_SETUP.md (parent read-only for usageReports). FAMILY_ID still the
+placeholder until pairing (step 5). Build NOT verified here.) →
+5 Pairing (done 2026-11-28, ChatGPT web GML — fresh reply, saved with 3 fixes
+by Sunny: (1) ChatGPT's step-5 rewrite of parent/build.gradle.kts DROPPED
+`implementation(libs.kotlinx.coroutines.play.services)`, but
+UsageReportRepository (parent module) uses kotlinx.coroutines.tasks.await —
+restored; (2) same drop in child/build.gradle.kts, but the new
+UsageUploadWorker uses .await() — restored; (3) the new parent MainActivity
+again used `item`/`items` in LazyColumn without importing them — added both
+lazy imports. Files: PairingRepository.kt (core), FamilyPreferences.kt (both
+apps), PairingActivity.kt (parent QR show), parent+child MainActivity
+(pairing screens), both manifests (CAMERA on child, PairingActivity on
+parent), UsageDashboardConfig/UsageTrackingConfig/Scheduler/Worker (real
+family ID from SharedPreferences, no placeholder fallback),
+firestore.rules (complete file at project root — SUPERSEDES the step-4
+snippet in FIREBASE_SETUP.md). QR payload guardian://pair?version=1&familyId=
+(43-char random ID); one-time child claim via transaction. Build NOT verified
+here.) → 6 Location (in progress, ChatGPT web GML) → 7 App Blocking →
+8 Downtime + Limits → 9 Polish + Play Policy → 10 Test + Release.
+
+## Code audit 2026-11-28 20:22 (steps 1–4, at user's request — "error မပါအောင်")
+Static review only — a real Gradle compile is impossible in this sandbox
+(no dependency downloads); final proof still needs Android Studio.
+Checked: brace/paren balance on all 17 .kt/.kts files (all OK); every
+com.sunny.guardian import resolves to an existing class; package names match
+directories; all R.string refs defined in strings.xml; both manifests declare
+their launcher MainActivity (child also declares the foreground service +
+permissions); :core exposes Firebase via api() so :parent/:child get
+FirebaseFirestore transitively; no TODO/FIXME.
+ERRORS FOUND + FIXED (2, both in parent MainActivity.kt): ChatGPT used
+`items(count = ...)` and `item { ... }` inside LazyColumn without importing
+them — added `import androidx.compose.foundation.lazy.items` and
+`import androidx.compose.foundation.lazy.item`. Without these the file would
+not compile. `getValue`/`setValue` imports flagged by the sweep are NOT
+unused — they are required for `by remember { mutableStateOf() }` delegation.
+Remaining by design: FAMILY_ID placeholder in 2 files — step 5 pairing
+replaces it. Step 5 code gets the same audit when it arrives.
+
+## User direction 2026-11-28 19:09 (corrected 19:14)
+"မင်းဘဲ App တည်ဆောက်ပါ" means Sunny is IN CHARGE of building the app — the CODE
+is written by ChatGPT (GML Plus account, web chat); Sunny manages the steps,
+saves the code and verifies it. (First misread as "Sunny writes the code
+herself"; user clarified "ChatGPT နဲ့ ရေးခိုင်း".) "ဖုန်းထဲတခါတည်းထည့်လို့ရအောင်
+လုပ်ပေး" — make it installable on the phone. NOTE: a real native APK cannot be
+built in this sandbox (Gradle cannot download dependencies). Phone-installable
+delivery here = web demo (Add to Home Screen, artifact "Guardian"); the full
+native APK needs Android Studio on a real computer (or a cloud build).
