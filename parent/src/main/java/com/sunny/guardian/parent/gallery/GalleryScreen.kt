@@ -41,6 +41,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.parent.R
+import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -146,13 +147,7 @@ private fun StoredPhoto(
                 val file = File.createTempFile("gallery-", ".image", context.cacheDir)
                 try {
                     val format = if (original) "original" else "thumbnail"
-                    val download = FirebaseServices.storage.reference
-                        .child("families/$familyId/gallery/$photoId/$format").getFile(file)
-                    try {
-                        download.await()
-                    } finally {
-                        if (!download.isComplete) download.cancel()
-                    }
+                    MediaStorage.getFile("families/$familyId/gallery/$photoId/$format", file)
                     decodePhoto(file, if (original) 2048 else 256)?.asImageBitmap()
                 } finally {
                     file.delete()

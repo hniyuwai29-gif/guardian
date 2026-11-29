@@ -15,13 +15,13 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
-import com.google.firebase.storage.StorageMetadata
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeler
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -156,14 +156,7 @@ class ImageScanWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
 
         ensureVisible(familyId)
-        val upload = FirebaseServices.storage.reference.child("$path/thumbnail.jpg").putBytes(
-            jpeg, StorageMetadata.Builder().setContentType("image/jpeg").build()
-        )
-        try {
-            upload.await()
-        } finally {
-            if (!upload.isComplete) upload.cancel()
-        }
+        MediaStorage.upload("$path/thumbnail.jpg", jpeg, "image/jpeg", overwrite = true)
         ensureVisible(familyId)
         document.set(mapOf(
             "fileName" to photo.fileName,

@@ -13,5 +13,5 @@ object CameraSnapshots {
         family(familyId).collection("cameraRequests").document(photoId)
 
     fun image(familyId: String, photoId: String) =
-        FirebaseServices.storage.reference.child("families/$familyId/camera/$photoId/snapshot.jpg")
+        "families/$familyId/camera/$photoId/snapshot.jpg"
 }

@@ -29,12 +29,12 @@ import com.sunny.guardian.parent.commands.sendSessionCommand
 import com.sunny.guardian.parent.commands.sessionCommandStatus
 import com.sunny.guardian.core.firebase.ScreenSessions
 import com.sunny.guardian.parent.R
+import com.sunny.guardian.core.media.MediaStorage
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 private data class ScreenSession(val id: String, val live: Boolean, val latest: Long)
@@ -81,8 +81,7 @@ internal fun ScreenView(familyId: String) {
         snapshotFlow { session?.takeIf { it.id == liveId }?.latest ?: -1 }.conflate().collect { sequence ->
             if (sequence < 0) return@collect
             try {
-                val bytes = ScreenSessions.frame(familyId, liveId, sequence)
-                    .getBytes(ScreenSessions.MAX_FRAME_BYTES).await()
+                val bytes = MediaStorage.getBytes(ScreenSessions.frame(familyId, liveId, sequence), ScreenSessions.MAX_FRAME_BYTES)
                 val decoded = withContext(Dispatchers.Default) {
                     checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)).asImageBitmap()
                 }

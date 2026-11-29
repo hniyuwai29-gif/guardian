@@ -15,9 +15,8 @@ import androidx.work.WorkerParameters
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.Source
-import com.google.firebase.storage.StorageMetadata
-import com.google.firebase.storage.UploadTask
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -41,7 +40,7 @@ class GalleryUploadWorker(context: Context, params: WorkerParameters) : Coroutin
         try {
             val photos = FirebaseServices.firestore.collection("families").document(familyId)
                 .collection("gallery")
-            val storage = FirebaseServices.storage.reference.child("families/$familyId/gallery")
+            val storage = "families/$familyId/gallery"
 
             for (photo in recentPhotos()) {
                 if (!GallerySync.canUpload(context, familyId)) break
@@ -52,15 +51,15 @@ class GalleryUploadWorker(context: Context, params: WorkerParameters) : Coroutin
                 } catch (_: IOException) {
                     continue // The photo can disappear or become unreadable after the query.
                 } ?: continue
-                val folder = storage.child(photo.id)
+                val folder = "$storage/${photo.id}"
                 if (!GallerySync.canUpload(context, familyId)) break
-                uploadWhileVisible(familyId, folder.child("thumbnail").putBytes(
-                    thumbnail, metadata("image/jpeg", photo)
-                ))
+                uploadWhileVisible(familyId) {
+                    MediaStorage.upload("$folder/thumbnail", thumbnail, "image/jpeg", photo.takenAt, overwrite = true)
+                }
                 if (!GallerySync.canUpload(context, familyId)) break
-                uploadWhileVisible(familyId, folder.child("original").putFile(
-                    photo.uri, metadata(photo.mimeType, photo)
-                ))
+                uploadWhileVisible(familyId) {
+                    MediaStorage.upload(context, "$folder/original", photo.uri, photo.mimeType, photo.takenAt)
+                }
                 if (!GallerySync.canUpload(context, familyId)) break
                 document.set(mapOf("takenAt" to Timestamp(Date(photo.takenAt)))).await()
             }
@@ -76,27 +75,17 @@ class GalleryUploadWorker(context: Context, params: WorkerParameters) : Coroutin
         }
     }
 
-    private suspend fun uploadWhileVisible(familyId: String, upload: UploadTask) = coroutineScope {
+    private suspend fun uploadWhileVisible(familyId: String, upload: suspend () -> Unit) = coroutineScope {
         val monitor = launch {
             while (GallerySync.canUpload(applicationContext, familyId)) delay(500)
-            upload.cancel()
+            throw SharingPaused()
         }
         try {
-            upload.await()
-        } catch (exception: Exception) {
-            if (!GallerySync.canUpload(applicationContext, familyId)) throw SharingPaused()
-            throw exception
+            upload()
         } finally {
             monitor.cancel()
-            if (!upload.isComplete) upload.cancel()
         }
     }
-
-    private fun metadata(mimeType: String, photo: Photo): StorageMetadata =
-        StorageMetadata.Builder()
-            .setContentType(mimeType)
-            .setCustomMetadata("takenAtMillis", photo.takenAt.toString())
-            .build()
 
     private fun recentPhotos(): List<Photo> {
         val collection = Media.EXTERNAL_CONTENT_URI

@@ -44,10 +44,10 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.parent.R
+import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
@@ -170,8 +170,7 @@ private fun AlertThumbnail(familyId: String, alertId: String, retry: Int) {
     LaunchedEffect(familyId, alertId, retry, reload) {
         failed = false
         try {
-            val bytes = FirebaseServices.storage.reference
-                .child("families/$familyId/imageAlerts/$alertId/thumbnail.jpg").getBytes(128 * 1024).await()
+            val bytes = MediaStorage.getBytes("families/$familyId/imageAlerts/$alertId/thumbnail.jpg", 128 * 1024)
             image = withContext(Dispatchers.Default) {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }

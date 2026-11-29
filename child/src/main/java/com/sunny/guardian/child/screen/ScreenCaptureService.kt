@@ -22,12 +22,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.IntentCompat
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.storage.StorageMetadata
-import com.google.firebase.storage.StorageReference
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.locking.acknowledgeLiveSession
 import com.sunny.guardian.core.firebase.ScreenSessions
+import com.sunny.guardian.core.media.MediaStorage
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlinx.coroutines.CancellationException
@@ -50,9 +49,9 @@ class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
-    private var previous: StorageReference? = null
-    private var published: StorageReference? = null
-    private var pendingFrame: StorageReference? = null
+    private var previous: String? = null
+    private var published: String? = null
+    private var pendingFrame: String? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() = stopSelf()
@@ -196,7 +195,6 @@ class ScreenCaptureService : Service() {
     }
 
     private suspend fun stream(request: ScreenRequest) {
-        val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
         var sequence = 0L
         while (canShare(request)) {
             val bitmap = readFrame()
@@ -215,16 +213,13 @@ class ScreenCaptureService : Service() {
                 check(bytes.size.toLong() in 1..ScreenSessions.MAX_FRAME_BYTES)
                 val frame = ScreenSessions.frame(request.familyId, request.sessionId, sequence)
                 pendingFrame = frame
-                val upload = frame.putBytes(bytes, metadata)
-                try {
-                    upload.await()
-                    check(canShare(request))
-                    // Include the session ID so rules reject a delayed write to a replacement session.
-                    request.document.update("sessionId", request.sessionId, "latest", sequence).await()
-                } finally {
-                    if (!upload.isComplete) upload.cancel()
+                MediaStorage.upload(frame, bytes, "image/jpeg")
+                check(canShare(request))
+                // Include the session ID so rules reject a delayed write to a replacement session.
+                request.document.update("sessionId", request.sessionId, "latest", sequence).await()
+                previous?.let {
+                    CoroutineScope(Dispatchers.IO).launch { deleteFrames(listOf(it)) }
                 }
-                previous?.delete()
                 previous = published
                 published = frame
                 pendingFrame = null
@@ -267,9 +262,8 @@ class ScreenCaptureService : Service() {
         projection?.stop()
         mutableSharing.value = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        pendingFrame?.delete()
-        published?.delete()
-        previous?.delete()
+        val frames = listOfNotNull(pendingFrame, published, previous)
+        CoroutineScope(Dispatchers.IO).launch { deleteFrames(frames) }
         request?.let { stopped ->
             CoroutineScope(Dispatchers.IO).launch {
                 try {
@@ -280,6 +274,16 @@ class ScreenCaptureService : Service() {
             }
         }
         super.onDestroy()
+    }
+
+    private suspend fun deleteFrames(frames: List<String>) {
+        try {
+            MediaStorage.deleteScreenFrames(frames)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.w("GuardianScreen", "Could not remove screen frames", error)
+        }
     }
 
     companion object {

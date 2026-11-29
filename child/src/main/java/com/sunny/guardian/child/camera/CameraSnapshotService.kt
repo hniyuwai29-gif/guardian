@@ -21,13 +21,13 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.storage.StorageMetadata
-import com.google.firebase.storage.UploadTask
 import com.sunny.guardian.child.R
 import com.sunny.guardian.core.firebase.CameraSnapshots
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.media.MediaStorage
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +42,7 @@ class CameraSnapshotService : LifecycleService() {
     private var busy = false
     private var provider: ProcessCameraProvider? = null
     private var capture: ImageCapture? = null
-    private var upload: UploadTask? = null
+    private var captureJob: Job? = null
     private var file: File? = null
     private var pending: CameraRequest? = null
 
@@ -72,7 +72,7 @@ class CameraSnapshotService : LifecycleService() {
         busy = true
         pending = request
         mutableStatus.value = R.string.camera_active
-        lifecycleScope.launch {
+        captureJob = lifecycleScope.launch {
             val result = try {
                 withTimeoutOrNull(30_000L) { captureSnapshot(request) } ?: R.string.camera_failed
             } catch (cancelled: CancellationException) {
@@ -134,11 +134,9 @@ class CameraSnapshotService : LifecycleService() {
             visibilityCheck.cancel()
         }
         check(imageFile.length() in 1..CameraSnapshots.MAX_BYTES)
-        val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
-        val task = CameraSnapshots.image(request.familyId, request.photoId)
-            .putFile(Uri.fromFile(imageFile), metadata)
-        upload = task
-        task.await()
+        MediaStorage.upload(
+            this, CameraSnapshots.image(request.familyId, request.photoId), Uri.fromFile(imageFile), "image/jpeg"
+        )
 
         val family = FirebaseServices.firestore.collection("families").document(request.familyId)
         val completedAt = FieldValue.serverTimestamp()
@@ -201,8 +199,8 @@ class CameraSnapshotService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        captureJob?.cancel()
         releaseCamera()
-        upload?.cancel()
         file?.delete()
         pending?.let { CameraSnapshots.request(it.familyId, it.photoId).update("status", "failed") }
         if (mutableStatus.value == R.string.camera_active) mutableStatus.value = R.string.camera_inactive

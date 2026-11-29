@@ -8,5 +8,5 @@ object ScreenSessions {
         .document(familyId).collection("screenSessions").document("current")
 
     fun frame(familyId: String, sessionId: String, sequence: Long) =
-        FirebaseServices.storage.reference.child("families/$familyId/screen/$sessionId/$sequence.guardian-screen.jpg")
+        "families/$familyId/screen/$sessionId/$sequence.guardian-screen.jpg"
 }

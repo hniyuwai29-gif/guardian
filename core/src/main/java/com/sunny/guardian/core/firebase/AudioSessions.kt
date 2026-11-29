@@ -9,5 +9,5 @@ object AudioSessions {
         .document(familyId).collection("audioSessions").document("current")
 
     fun chunk(familyId: String, sessionId: String, sequence: Long) =
-        FirebaseServices.storage.reference.child("families/$familyId/audio/$sessionId/$sequence.guardian-audio.pcm")
+        "families/$familyId/audio/$sessionId/$sequence.guardian-audio.pcm"
 }
