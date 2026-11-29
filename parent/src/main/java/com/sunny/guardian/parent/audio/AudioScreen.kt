@@ -30,6 +30,7 @@ import com.sunny.guardian.parent.commands.awaitSessionCommand
 import com.sunny.guardian.parent.commands.sendSessionCommand
 import com.sunny.guardian.parent.commands.sessionCommandStatus
 import com.sunny.guardian.parent.R
+import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -180,7 +180,7 @@ private suspend fun playSession(familyId: String, sessionId: String, onPlaying: 
                 // Skip a backlog so reconnection resumes close to the live edge.
                 next = maxOf(next, newest - 1)
                 val bytes = withTimeoutOrNull(5_000) {
-                    AudioSessions.chunk(familyId, sessionId, next).getBytes(AudioSessions.CHUNK_BYTES.toLong()).await()
+                    MediaStorage.getBytes(AudioSessions.chunk(familyId, sessionId, next), AudioSessions.CHUNK_BYTES.toLong())
                 } ?: error("Audio download timed out")
                 check(bytes.size == AudioSessions.CHUNK_BYTES)
                 withContext(Dispatchers.Main) { onPlaying() }

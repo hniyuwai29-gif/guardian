@@ -1,6 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun buildConfigString(name: String): String {
+    val value = localProperties.getProperty(name, "")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+    return "\"$value\""
 }
 
 android {
@@ -10,7 +24,11 @@ android {
 
     defaultConfig {
         minSdk = 26
+        buildConfigField("String", "SUPABASE_URL", buildConfigString("supabase.url"))
+        buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString("supabase.anonKey"))
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -31,9 +49,11 @@ dependencies {
     // Firebase services
     api(libs.firebase.auth)
     api(libs.firebase.firestore)
-    api(libs.firebase.storage)
     api(libs.firebase.messaging)
-    api(libs.firebase.functions)
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.storage)
+    implementation(libs.ktor.okhttp)
 
     // Kotlin Coroutines
     api(libs.kotlinx.coroutines.core)

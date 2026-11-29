@@ -14,11 +14,11 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.google.firebase.firestore.Source
-import com.google.firebase.storage.StorageMetadata
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.locking.acknowledgeLiveSession
 import com.sunny.guardian.core.firebase.AudioSessions
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,13 +132,11 @@ class AudioCaptureService : Service() {
                 var sequence = 0L
                 for (bytes in chunks) {
                     withTimeout(5_000) {
-                        val upload = AudioSessions.chunk(request.familyId, request.sessionId, sequence)
-                            .putBytes(bytes, StorageMetadata.Builder().setContentType("application/octet-stream").build())
-                        try {
-                            upload.await()
-                        } finally {
-                            if (!upload.isComplete) upload.cancel()
-                        }
+                        MediaStorage.upload(
+                            AudioSessions.chunk(request.familyId, request.sessionId, sequence),
+                            bytes,
+                            "application/octet-stream"
+                        )
                         session.update(mapOf("sessionId" to request.sessionId, "latest" to sequence)).await()
                     }
                     sequence++

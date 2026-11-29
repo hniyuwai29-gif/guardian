@@ -4,6 +4,7 @@ import android.util.Base64
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.sunny.guardian.core.media.MediaStorage
 import com.sunny.guardian.core.models.Family
 
 import kotlinx.coroutines.tasks.await
@@ -80,6 +81,8 @@ class PairingRepository(
 
         val familyId = generateFamilyId()
 
+        MediaStorage.ensureMembership(familyId)
+
         val family = Family(
             familyId = familyId,
             parentUid = parentUid,
@@ -139,7 +142,7 @@ class PairingRepository(
                 "Parent and child must use separate accounts"
             }
 
-            require(existingChild.isEmpty()) {
+            require(existingChild.isEmpty() || existingChild == childUid) {
                 "This family is already paired with a child"
             }
 
@@ -149,6 +152,8 @@ class PairingRepository(
                 "Family ID does not match"
             }
 
+            if (existingChild == childUid) return@runTransaction
+
             // Only update the child device identifier.
             transaction.update(
                 familyReference,
@@ -157,6 +162,8 @@ class PairingRepository(
             )
 
         }.await()
+
+        MediaStorage.ensureMembership(familyId)
     }
 
     /**

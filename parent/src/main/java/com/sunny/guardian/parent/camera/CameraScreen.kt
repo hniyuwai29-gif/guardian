@@ -40,12 +40,12 @@ import com.sunny.guardian.parent.commands.sendSessionCommand
 import com.sunny.guardian.parent.commands.sessionCommandStatus
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.parent.R
+import com.sunny.guardian.core.media.MediaStorage
 import java.io.ByteArrayInputStream
 import java.text.DateFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 private const val HISTORY_PAGE_SIZE = 20
@@ -165,7 +165,7 @@ private fun SnapshotPhoto(familyId: String, photo: DocumentSnapshot) {
     var retry by remember(photo.id) { mutableIntStateOf(0) }
     LaunchedEffect(photo.id, retry) {
         try {
-            val bytes = CameraSnapshots.image(familyId, photo.id).getBytes(CameraSnapshots.MAX_BYTES).await()
+            val bytes = MediaStorage.getBytes(CameraSnapshots.image(familyId, photo.id), CameraSnapshots.MAX_BYTES)
             image = withContext(Dispatchers.Default) { decodeSnapshot(bytes) }
         } catch (cancelled: CancellationException) {
             throw cancelled
