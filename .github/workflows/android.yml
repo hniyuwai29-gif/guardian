@@ -1,9 +1,11 @@
 name: Android CI
 
 # Builds both Guardian apps in the cloud and uploads the debug APKs.
-# No google-services.json is needed to compile: the Google Services
-# Gradle plugin is only applied when the file exists (see the app
-# build.gradle.kts files). Firebase calls only run at runtime.
+# App config comes from GitHub Actions secrets (never committed):
+# GOOGLE_SERVICES_PARENT_JSON / GOOGLE_SERVICES_CHILD_JSON are written
+# to parent/child google-services.json, and SUPABASE_URL / SUPABASE_ANON_KEY
+# to local.properties. Without them the apps still compile, but Firebase
+# and media features fail at runtime. Firebase calls only run at runtime.
 
 on:
   push:
@@ -29,6 +31,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.13"
+
+      - name: Write app config from secrets
+        env:
+          PARENT_JSON: ${{ secrets.GOOGLE_SERVICES_PARENT_JSON }}
+          CHILD_JSON: ${{ secrets.GOOGLE_SERVICES_CHILD_JSON }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          printf '%s' "$PARENT_JSON" > parent/google-services.json
+          printf '%s' "$CHILD_JSON" > child/google-services.json
+          {
+            printf 'supabase.url=%s\n' "$SUPABASE_URL"
+            printf 'supabase.anonKey=%s\n' "$SUPABASE_ANON_KEY"
+          } > local.properties
 
       - name: Build parent + child debug APKs
         run: gradle :parent:assembleDebug :child:assembleDebug --stacktrace
