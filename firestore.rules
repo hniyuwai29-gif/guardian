@@ -80,6 +80,46 @@ service cloud.firestore {
       allow delete: if false;
 
       // --------------------------------
+      // Lock commands and their parent-visible acknowledgements
+      // --------------------------------
+
+      match /commands/{commandId} {
+        allow read: if isChild(familyId);
+
+        allow create: if isParent(familyId)
+          && familyData(familyId).childDeviceId != ""
+          && request.resource.data.keys().hasOnly(["type", "createdAt", "status", "createdBy"])
+          && request.resource.data.type == "lock_now"
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.status == "pending"
+          && request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isChild(familyId)
+          && resource.data.type == "lock_now"
+          && resource.data.status == "pending"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "completedAt"])
+          && request.resource.data.status == "done"
+          && request.resource.data.completedAt == request.time
+          && getAfter(/databases/$(database)/documents/families/$(familyId)/commandResults/$(commandId))
+            .data.completedAt == request.time;
+      }
+
+      match /commandResults/{commandId} {
+        function commandPath() {
+          return /databases/$(database)/documents/families/$(familyId)/commands/$(commandId);
+        }
+
+        allow get: if isParent(familyId);
+
+        allow create: if isChild(familyId)
+          && request.resource.data.keys().hasOnly(["completedAt"])
+          && request.resource.data.completedAt == request.time
+          && get(commandPath()).data.status == "pending"
+          && getAfter(commandPath()).data.status == "done"
+          && getAfter(commandPath()).data.completedAt == request.time;
+      }
+
+      // --------------------------------
       // Usage reports
       // --------------------------------
 

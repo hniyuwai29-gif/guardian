@@ -70,6 +70,7 @@ import com.sunny.guardian.child.audio.AudioRequestActivity
 import com.sunny.guardian.child.communications.CommunicationsSync
 import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.imagealerts.ImageScan
+import com.sunny.guardian.child.locking.LockCommandService
 import com.sunny.guardian.child.locking.LockTokenUploadWorker
 import com.sunny.guardian.child.alerts.AlertsService
 import com.sunny.guardian.child.location.LocationForegroundService
@@ -208,6 +209,7 @@ class MainActivity : ComponentActivity() {
         ImageScan.schedule(this)
         CommunicationsSync.schedule(this)
         AlertsService.startIfEligible(this)
+        LockCommandService.startIfEligible(this)
         LocationForegroundService.startIfEligible(this)
         WebFilterMonitor.refresh(this)
     }
@@ -313,6 +315,7 @@ class MainActivity : ComponentActivity() {
                 ImageScan.schedule(this@MainActivity)
                 CommunicationsSync.schedule(this@MainActivity)
                 AlertsService.startIfEligible(this@MainActivity)
+                LockCommandService.startIfEligible(this@MainActivity)
                 pendingFamilyId = null
 
                 Toast.makeText(

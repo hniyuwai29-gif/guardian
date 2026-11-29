@@ -36,6 +36,7 @@ import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.screen.ScreenRequest
 import com.sunny.guardian.child.screen.ScreenRequestActivity
 import com.sunny.guardian.child.location.LocationForegroundService
+import com.sunny.guardian.child.locking.LockCommandService
 import com.sunny.guardian.child.notifications.NotificationSyncService
 import com.sunny.guardian.child.usage.UsageStatsCollector
 import com.sunny.guardian.child.usage.UsageTrackingConfig
@@ -97,6 +98,7 @@ class ChildSetupActivity : ComponentActivity() {
         val requiredChannels = listOf(
             UsageTrackingConfig.NOTIFICATION_CHANNEL_ID,
             LocationForegroundService.CHANNEL_ID,
+            LockCommandService.CHANNEL_ID,
             GallerySync.CHANNEL,
             ImageScan.CHANNEL,
             AudioRequest.CHANNEL,
