@@ -1,140 +1,67 @@
-# Guardian - Firebase Setup
+# Guardian setup
 
-Firebase is configured using:
+Guardian uses Firebase Authentication, Cloud Firestore, and Firebase Cloud
+Messaging on the free Spark plan in `guardian-386b6`. The parent writes remote
+commands to Firestore, and the paired child listens for them. All media is
+stored in Supabase Storage, including gallery photos, camera snapshots, image
+alert thumbnails, audio chunks, and live screen frames.
 
-- Firebase Authentication
-- Cloud Firestore
-- Firebase Cloud Messaging
+## Firebase
 
-## Current status
+1. Open project `guardian-386b6` in the Firebase Console. Enable Anonymous
+   sign-in in Authentication and confirm the default Firestore database and
+   Cloud Messaging API are enabled.
+2. In Project Settings, download the app-specific `google-services.json` for
+   each Android app. Place the file for `com.sunny.guardian.parent` at
+   `parent/google-services.json` and the file for
+   `com.sunny.guardian.child` at `child/google-services.json`. Both files are
+   git-ignored. Gradle applies the Google Services plugin when each app's file
+   is present.
+3. Publish the full repository `firestore.rules` file under Firestore
+   Database → Rules, or run this command from the repository root:
 
-google-services.json has not been added yet.
+   ```sh
+   firebase deploy --only firestore:rules --project guardian-386b6
+   ```
 
-The Google Services Gradle plugin is conditionally
-applied in both Android application modules.
+## Supabase Storage
 
-## Step 1 - Create Firebase project
+1. Open the **Guardian** project in the Supabase dashboard. Keep the
+   `guardian-files` bucket private and confirm Anonymous Sign-Ins are enabled
+   in Supabase Auth. The apps use authenticated family membership for media
+   access.
+2. The live project has
+   [`001_family_members_insert.sql`](supabase/migrations/001_family_members_insert.sql)
+   applied through the dashboard SQL Editor. This migration updates the
+   existing `family_members` table and the private bucket policies. Confirm
+   it is applied when verifying the project's setup.
+3. Add the project URL and client anon or publishable key to the root
+   `local.properties`:
 
-1. Open https://console.firebase.google.com/
-2. Create a Firebase project.
-3. Open Project Settings.
-4. Add an Android application.
+   ```properties
+   supabase.url=https://<project-ref>.supabase.co
+   supabase.anonKey=<anon-or-publishable-key>
+   ```
 
-## Step 2 - Register the Parent app
+   Keep `local.properties` out of Git. Use the client key in the Android apps.
+4. Sync Gradle, rebuild and install both apps, and pair them before running
+   the checks below.
 
-Android package name:
+## Lock now
 
-com.sunny.guardian.parent
+Open Guardian on the paired child to start its command listener. Enable
+Guardian's Accessibility service, accept the app-blocking disclosure, and
+grant Usage Access for the daily app limit. Send **Lock now** from the parent
+and verify that the child locks and the parent shows the acknowledgment.
+A manual lock lasts until the next local midnight.
 
-Download its google-services.json file.
-
-Place it here:
-
-parent/google-services.json
-
-## Step 3 - Register the Child app
-
-Add another Android application to the SAME
-Firebase project.
-
-Android package name:
-
-com.sunny.guardian.child
-
-Download its google-services.json file.
-
-Place it here:
-
-child/google-services.json
-
-IMPORTANT:
-
-The Parent and Child applications need their
-own configuration files because their application
-IDs are different.
-
-Do not rename either configuration file.
-
-## Step 4 - Enable Firebase services
-
-In Firebase Console, enable:
-
-1. Authentication
-2. Cloud Firestore
-3. Cloud Messaging
-
-Authentication providers and Firestore security
-rules will be configured in later development steps.
-
-## Firestore rules (Step 5 — complete file, authoritative)
-
-The complete rules live in `firestore.rules` at the project root
-(written in Step 5). Publish THAT file in Firebase Console →
-Firestore Database → Rules. It covers families, usageReports and
-rules collections, and supersedes the Step 4 snippet below, which
-is kept here only as history.
-
-### Step 4 snippet (superseded by firestore.rules)
-
-```javascript
-match /families/{familyId}/usageReports/{reportId} {
-
-    allow read: if request.auth != null
-        && get(
-            /databases/$(database)/documents/families/$(familyId)
-        ).data.parentUid == request.auth.uid;
-
-    allow write: if false;
-}
-```
-
-## Step 5 - Sync Gradle
-
-Open Android Studio.
-
-Select:
-
-File > Sync Project with Gradle Files
-
-The Google Services Gradle plugin will now be
-applied automatically to both app modules.
-
-## Important
-
-Do not commit real google-services.json files
-to a public Git repository.
-
-Add these entries to .gitignore:
-
-parent/google-services.json
-child/google-services.json
-
-## Step 8 — Deploy Lock now
-
-Enable the Anonymous sign-in provider in Firebase Authentication and create the default Firestore database. Enable the Firebase Cloud Messaging API. Deploy the repository rules and callable Cloud Function using a Firebase project on the Blaze plan:
-
-```sh
-firebase deploy --only firestore:rules,functions:lockChildNow --project YOUR_PROJECT_ID
-```
-
-The default function region is `us-central1`, which the parent app uses. The Cloud Function uses the project's runtime identity to send FCM messages. If using a custom runtime service account, grant it permission to send FCM messages in the project.
-
-Add the real per-app `google-services.json` files described above, rebuild and install both apps, pair them, and open Guardian on the child once so it can register its FCM token. Enable the child Accessibility service, accept Guardian's app-blocking disclosure, and grant Usage Access for the daily app limit.
-
-The daily limit counts foreground time in non-system apps from local midnight. A zero limit disables it. Downtime starts inclusively and ends exclusively in the child's local time, including overnight schedules. Equal start and end times define an empty interval. Configure both settings through the existing `families/{familyId}/rules/current` fields. A manual lock lasts until the next local midnight. Undelivered FCM lock commands expire after five minutes. The parent confirmation means FCM accepted the send. Verify enforcement on the paired child device after deployment.
+The daily limit counts foreground time in non-system apps from local
+midnight. A zero limit disables it. Downtime starts inclusively and ends
+exclusively in the child's local time, including overnight schedules.
+Equal start and end times define an empty interval. The settings live in
+`families/{familyId}/rules/current`.
 
 ## Step 9 - Gallery
-
-Use the same Firebase project and the two app-specific configuration files
-described above. Enable Anonymous sign-in for pairing, create the default
-Cloud Firestore database, and provision the default Cloud Storage bucket.
-Check that both app configs reference that project and bucket.
-
-Deploy the updated `firestore.rules` and `storage.rules` using
-`firebase deploy --only firestore:rules,storage` with the intended project
-selected. Accept Firebase's prompt to grant Storage rules access to
-Firestore. The Storage rules read family membership from the default
-Firestore database on each authorized photo request.
 
 On two devices, pair the apps, enable photo sharing on the child device,
 and grant photo and notification access. Verify that the child displays
@@ -152,25 +79,7 @@ uploads. Previously uploaded photos remain visible to the paired parent.
 
 ## Step 11 - Live Audio Listen
 
-Register both Android apps in the same Firebase project and supply their
-app-specific `google-services.json` files. Enable Anonymous Authentication,
-Firestore, Cloud Storage, Cloud Messaging, and Cloud Functions. Use the
-default Firestore database and Storage bucket, and grant Storage rules their
-requested Firestore access. The callables run in `us-central1` and need the
-same FCM send permissions as `lockChildNow`.
-
-```sh
-firebase deploy --only firestore:rules,storage,functions:openAudioSession,functions:closeAudioSession --project YOUR_PROJECT_ID
-```
-
-In the default Cloud Storage bucket, add a lifecycle Delete rule with
-Age set to 1 day, Matches prefix set to `families/`, and Matches suffix
-set to `.guardian-audio.pcm`. Keep any existing gallery lifecycle rules
-and review the bucket's soft-delete retention. The parent app downloads
-through the authenticated Storage SDK during the session. The bucket
-policy controls when expired audio objects are deleted.
-
-Rebuild both apps, pair them, open the child app to register its FCM token,
+On the paired child, open Guardian to start the command listener
 and allow microphone access and the microphone notification channel. Open
 the Audio tab on the parent and request a session. Tap the child's Burmese
 notification and approve on the child device. Verify that the parent plays
@@ -182,29 +91,19 @@ and a signed-in account from another family. If the parent process exits
 before it can close a session, reopen the Audio tab and tap Stop to clear it.
 
 Once the child approves, the session runs until either device stops it.
-Firebase relays one-second PCM buffers as they are captured. Playback has
-network-dependent delay and skips stale chunks if it falls behind. There
+The child uploads one-second PCM chunks to Supabase as they are captured.
+Playback has network-dependent delay and skips stale chunks if it falls behind. There
 is no clip history. The child must approve each session from the visible
 app. Android restricts background starts of microphone foreground
 services because microphone access is a while-in-use permission.
-High-priority FCM does not itself grant background microphone access,
-so the message only posts the approval notification.
+A background request posts an approval notification so the child can open
+Guardian and approve the session.
 Android 12 and later also show the system microphone indicator during use,
 and the app cannot suppress it.
 
 ## Step 12 - Remote Camera snapshots
 
-Use the same Firebase project, two Android app registrations and per-app
-`google-services.json` files described above. Enable Anonymous Authentication,
-the default Firestore database and Storage bucket, Cloud Messaging, and
-Cloud Functions. Enable the FCM API for the callable's runtime identity and
-grant Storage rules access to Firestore when prompted.
-
-```sh
-firebase deploy --only firestore:rules,storage,functions:requestCameraSnapshot --project YOUR_PROJECT_ID
-```
-
-Pair the apps and open the child app so it can register its FCM token. In
+On the paired child, open Guardian to start the command listener. In
 the child's setup checklist, allow Camera and enable notifications for
 the camera channel. In the parent's Camera tab, request each facing,
 verify the latest photo and history, and check that a different family
@@ -218,31 +117,14 @@ show a system camera indicator that apps cannot hide.
 
 Step 12 delivers snapshots. Android treats Camera as a while-in-use
 permission and restricts camera foreground services started from the
-background. High-priority FCM does not grant camera access in that context,
-regardless of the streaming transport. A continuous live stream would use
-battery and mobile data continuously while running.
+background.
 
 ## Screen View LIVE (Step 13)
 
-Configure both Android apps in the same Firebase project with their
-app-specific `google-services.json` files. Enable Anonymous Authentication,
-Cloud Firestore, Cloud Storage, Cloud Messaging, and Cloud Functions. Use the
-default Firestore database and grant cross-service reads when deploying
-Storage rules.
+Guardian attempts to delete old frames and clears the final frames on stop.
 
-```sh
-firebase deploy --only firestore:rules,storage,functions:openScreenSession,functions:closeScreenSession --project YOUR_PROJECT_ID
-```
-
-Add a Storage bucket lifecycle Delete rule with Age set to 1 day, Matches
-prefix set to `families/`, and Matches suffix set to `.guardian-screen.jpg`.
-Keep the bucket's existing lifecycle rules and review its soft-delete
-retention. Live capture attempts to delete old frames and the latest frames
-on stop. Lifecycle cleanup covers files left by crashes or failed deletes.
-Authenticated viewer reads require the matching active session.
-
-1. Rebuild and pair the two apps. Open the child app so it registers its
-   FCM token. Enable its notifications and the screen-sharing channel.
+1. Open Guardian on the paired child to start the command listener. Enable
+   its notifications and the screen-sharing channel.
 2. Request live viewing from the parent's screen tab with the child app in
    the background. Confirm that the parent waits and the child gets a
    notification. Open Guardian from it and accept the Android system dialog.
@@ -260,12 +142,6 @@ Authenticated viewer reads require the matching active session.
    Stop in the parent tab to clear the stale session.
 
 ## Social Content Detection (Step 20)
-
-Deploy the updated rules to the Firebase project used by both paired apps.
-
-```sh
-firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
-```
 
 The parent's Social Alerts tab creates `families/{familyId}/settings/socialDetection`
 when the first keyword is saved. Alerts use `families/{familyId}/socialAlerts`,
@@ -285,17 +161,6 @@ current keyword list.
    dismiss or block the indicator, and verify that new uploads pause.
 
 ## Inappropriate Image Detection (Step 21)
-
-Deploy the updated Firestore and Storage rules. To enable push notifications,
-deploy the Firestore trigger and enable Firebase Cloud Messaging in the same
-Firebase project. Function deployment requires a Blaze project. Configure
-Firebase Storage and grant its rules access to the default Firestore database
-if prompted.
-
-```sh
-firebase deploy --only firestore:rules,storage
-firebase deploy --only functions:notifyParentOfImageAlert
-```
 
 On the child phone, open Guardian after upgrading and grant photo and
 notification access. The photo permission is shared with Gallery Sharing
@@ -319,12 +184,10 @@ Step 21 uploads only a JPEG thumbnail (at most 192 pixels on its longest edge)
 and the file name, capture time (MediaStore addition time when capture time is
 absent), and matched label. It does not upload the original. The parent's
 Image Alerts tab shows alerts newest first by the time they were flagged.
-Enable notifications from the tab for optional push alerts. Push payloads
-carry alert identifiers only. The tab works with the deployed rules even when
-push delivery is disabled.
+The tab reads alerts from Firestore and loads their thumbnails from Supabase.
 
 To check on paired devices, leave one photo in the gallery from before the
 cutoff, then add a new ordinary swimwear photo likely to receive the model's
 label. Check for the child scan notification, the parent's new alert and
-thumbnail, and the push after enabling notifications. Confirm the old photo is
-absent. Disable the child's scan notification channel and confirm scans pause.
+thumbnail. Confirm the old photo is absent. Disable the child's scan
+notification channel and confirm scans pause.

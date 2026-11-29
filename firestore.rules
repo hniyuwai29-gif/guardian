@@ -295,7 +295,6 @@ service cloud.firestore {
       }
 
       // Only the paired installation can register its private FCM token.
-      // The Cloud Function reads it using the Admin SDK.
       match /messaging/{childUid} {
         allow create, update: if isChild(familyId)
           && request.auth.uid == childUid
