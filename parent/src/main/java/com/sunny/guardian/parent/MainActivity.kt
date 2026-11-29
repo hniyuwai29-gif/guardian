@@ -25,7 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.Source
 import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
@@ -699,34 +700,57 @@ private fun LockNowButton(familyId: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sending by remember(familyId) { mutableStateOf(false) }
+    var commandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
+    var result by remember(familyId, commandId) { mutableStateOf(R.string.lock_now_pending) }
+
+    DisposableEffect(familyId, commandId) {
+        val listener = commandId?.let { id ->
+            FirebaseServices.firestore.collection("families").document(familyId)
+                .collection("commandResults").document(id)
+                .addSnapshotListener { snapshot, error ->
+                    result = when {
+                        error != null -> R.string.lock_now_status_failed
+                        snapshot?.exists() == true -> R.string.lock_now_done
+                        else -> R.string.lock_now_pending
+                    }
+                }
+        }
+        onDispose { listener?.remove() }
+    }
 
     Button(
         enabled = !sending,
         onClick = {
             sending = true
             scope.launch {
-                val message = try {
-                    PairingRepository().ensureAnonymousSignIn()
-                    FirebaseServices.functions.getHttpsCallable("lockChildNow")
-                        .call(mapOf("familyId" to familyId)).await()
-                    R.string.lock_now_sent
+                try {
+                    val parentUid = PairingRepository().ensureAnonymousSignIn()
+                    val family = FirebaseServices.firestore.collection("families").document(familyId)
+                    if (family.get(Source.SERVER).await().getString("childDeviceId").isNullOrBlank()) {
+                        Toast.makeText(context, R.string.lock_now_child_unavailable, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    val command = family.collection("commands").document()
+                    command.set(mapOf(
+                        "type" to "lock_now",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "status" to "pending",
+                        "createdBy" to parentUid
+                    )).await()
+                    commandId = command.id
                 } catch (exception: CancellationException) {
                     throw exception
-                } catch (exception: FirebaseFunctionsException) {
-                    if (exception.code == FirebaseFunctionsException.Code.FAILED_PRECONDITION) {
-                        R.string.lock_now_child_unavailable
-                    } else {
-                        R.string.lock_now_failed
-                    }
                 } catch (_: Exception) {
-                    R.string.lock_now_failed
+                    Toast.makeText(context, R.string.lock_now_failed, Toast.LENGTH_LONG).show()
                 } finally {
                     sending = false
                 }
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     ) {
         Text(stringResource(R.string.lock_now))
+    }
+    if (commandId != null) {
+        Text(stringResource(result))
     }
 }

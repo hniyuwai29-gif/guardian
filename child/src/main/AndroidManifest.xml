@@ -181,6 +181,15 @@
         </receiver>
 
         <service
+            android:name=".locking.LockCommandService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Visible listening for immediate lock commands from the paired parent" />
+        </service>
+
+        <service
             android:name=".alerts.AlertsService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

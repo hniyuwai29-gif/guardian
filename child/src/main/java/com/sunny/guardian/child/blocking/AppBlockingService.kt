@@ -68,6 +68,7 @@ class AppBlockingService : AccessibilityService() {
         super.onServiceConnected()
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         observePairedFamily()
+        connectedService = this
     }
 
     private fun observePairedFamily() {
@@ -263,9 +264,26 @@ class AppBlockingService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        if (connectedService === this) connectedService = null
         preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         scope.cancel()
         dismissLockScreen()
         super.onDestroy()
+    }
+
+    companion object {
+        private var connectedService: AppBlockingService? = null
+
+        internal fun lockNow(familyId: String): Boolean {
+            val service = connectedService ?: return false
+            if (service.familyId != familyId) return false
+            val now = ZonedDateTime.now()
+            val until = now.toLocalDate().plusDays(1)
+                .atStartOfDay(now.zone).toInstant().toEpochMilli()
+            return service.preferences.edit()
+                .putString(MANUAL_LOCK_FAMILY, familyId)
+                .putLong(MANUAL_LOCK_UNTIL, until)
+                .commit()
+        }
     }
 }

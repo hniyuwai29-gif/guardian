@@ -4,7 +4,10 @@
 
     <string name="app_name">Guardian Parent</string>
 
-    <string name="lock_now">ချက်ချင်း lock</string>
+    <string name="lock_now">ချက်ချင်း လော့ခ်ချရန်</string>
+    <string name="lock_now_pending">ကလေးဖုန်း လော့ခ်ချမည်ကို စောင့်နေပါသည်</string>
+    <string name="lock_now_done">ကလေးဖုန်းကို လော့ခ်ချပြီးပါပြီ</string>
+    <string name="lock_now_status_failed">လော့ခ် အခြေအနေကို မကြည့်နိုင်ပါ</string>
     <string name="lock_now_sent">လော့ခ်ချရန် အမိန့် ပို့ပြီးပါပြီ</string>
     <string name="lock_now_child_unavailable">ကလေးဖုန်းကို ချိတ်ဆက်ပြီး Guardian အက်ပ်ကို ဖွင့်ပါ</string>
     <string name="lock_now_failed">လော့ခ်ချရန် အမိန့် မပို့နိုင်ပါ</string>
