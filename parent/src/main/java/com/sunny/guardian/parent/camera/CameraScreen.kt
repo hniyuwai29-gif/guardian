@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -35,14 +36,14 @@ import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Query
 import com.sunny.guardian.core.firebase.CameraSnapshots
-import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.parent.commands.sendSessionCommand
+import com.sunny.guardian.parent.commands.sessionCommandStatus
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.parent.R
 import java.io.ByteArrayInputStream
 import java.text.DateFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -59,7 +60,7 @@ internal fun CameraScreen(familyId: String) {
     var limit by remember { mutableIntStateOf(HISTORY_PAGE_SIZE) }
     var retry by remember { mutableIntStateOf(0) }
     var sending by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<String?>(null) }
+    var pending by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
     var requestStatus by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(retry) {
@@ -88,46 +89,14 @@ internal fun CameraScreen(familyId: String) {
         onDispose { listener?.remove() }
     }
 
-    DisposableEffect(pending) {
-        val photoId = pending
-        val listener = photoId?.let {
-            CameraSnapshots.request(familyId, it).addSnapshotListener { snapshot, error ->
-                if (pending == photoId) {
-                    val status = when {
-                        error != null -> R.string.camera_request_failed
-                        snapshot?.getString("status") == "complete" -> R.string.camera_received
-                        snapshot?.getString("status") == "failed" -> R.string.camera_capture_failed
-                        else -> 0
-                    }
-                    if (status != 0) {
-                        requestStatus = status
-                        pending = null
-                    }
-                }
-            }
-        }
-        onDispose { listener?.remove() }
-    }
-
-    LaunchedEffect(pending) {
-        if (pending != null) {
-            delay(120_000)
-            requestStatus = R.string.camera_expired
-            pending = null
-        }
-    }
+    val commandStatus = sessionCommandStatus(familyId, pending)
 
     fun request(facing: String) {
         sending = true
         requestStatus = 0
         scope.launch {
             try {
-                val result = FirebaseServices.functions.getHttpsCallable("requestCameraSnapshot")
-                    .call(mapOf("familyId" to familyId, "facing" to facing)).await()
-                val photoId = (result.data as? Map<*, *>)?.get("photoId") as? String
-                check(photoId != null && CameraSnapshots.photoIdPattern.matches(photoId))
-                pending = photoId
-                requestStatus = R.string.camera_pending
+                pending = sendSessionCommand(familyId, "camera_snapshot", mapOf("facing" to facing))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -144,7 +113,8 @@ internal fun CameraScreen(familyId: String) {
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val enabled = signedIn && !sending && pending == null
+                val enabled = signedIn && !sending &&
+                    (pending == null || commandStatus != R.string.session_command_pending)
                 Button(onClick = { request("front") }, enabled = enabled, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.camera_front))
                 }
@@ -154,6 +124,7 @@ internal fun CameraScreen(familyId: String) {
             }
             if (sending) CircularProgressIndicator()
             if (requestStatus != 0) Text(stringResource(requestStatus))
+            else if (pending != null) Text(stringResource(commandStatus))
         }
         when {
             historyError -> item {

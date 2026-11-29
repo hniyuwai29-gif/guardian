@@ -28,7 +28,7 @@ internal data class CameraRequest(val familyId: String, val photoId: String) {
 
     fun notifyChild(context: Context) {
         val manager = notificationManager(context)
-        if (!manager.areNotificationsEnabled()) return
+        if (!notificationsAllowed(context)) return
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -50,8 +50,6 @@ internal data class CameraRequest(val familyId: String, val photoId: String) {
         Intent(context, target).putExtra("familyId", familyId).putExtra("photoId", photoId)
 
     companion object {
-        @Volatile var dashboardVisible = false
-
         const val CHANNEL = "camera_snapshots"
         private const val REQUEST_NOTIFICATION = 121
 
@@ -72,12 +70,18 @@ internal data class CameraRequest(val familyId: String, val photoId: String) {
                 ))
             }
 
-        fun allowed(context: Context): Boolean {
+        fun notificationsAllowed(context: Context): Boolean {
             val manager = notificationManager(context)
-            return ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED &&
-                manager.areNotificationsEnabled() &&
-                manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            val channel = manager.getNotificationChannel(CHANNEL) ?: return false
+            val groupBlocked = android.os.Build.VERSION.SDK_INT >= 28 && channel.group?.let {
+                manager.getNotificationChannelGroup(it)?.isBlocked
+            } == true
+            return manager.areNotificationsEnabled() &&
+                channel.importance != NotificationManager.IMPORTANCE_NONE && !groupBlocked
         }
+
+        fun allowed(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED && notificationsAllowed(context)
     }
 }

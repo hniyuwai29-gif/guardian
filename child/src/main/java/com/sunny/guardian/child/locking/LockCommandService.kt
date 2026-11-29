@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
@@ -17,7 +18,9 @@ import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.blocking.AppBlockingService
 import com.sunny.guardian.child.polish.TransparencyActivity
+import com.sunny.guardian.core.firebase.AudioSessions
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.firebase.ScreenSessions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +37,8 @@ import kotlinx.coroutines.tasks.await
 
 class LockCommandService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val sessionCommands = SessionCommandHandler(this, scope)
+    private val lockJobs = mutableMapOf<String, Job>()
     private var listenerJob: Job? = null
     private var listeningFamily: String? = null
 
@@ -71,6 +76,9 @@ class LockCommandService : Service() {
             .build())
 
         listenerJob?.cancel()
+        sessionCommands.cancel()
+        lockJobs.values.toList().forEach { it.cancel() }
+        lockJobs.clear()
         listeningFamily = familyId
         listenerJob = scope.launch {
             while (isActive && eligibleFamily(this@LockCommandService) == familyId) {
@@ -104,26 +112,62 @@ class LockCommandService : Service() {
             }
             awaitClose { registration.remove() }
         }.conflate().collect { snapshot ->
-            for (command in snapshot.documents) {
-                if (command.getString("type") != "lock_now") continue
-                // Leave commands pending while the accessibility lock is unavailable.
-                while (true) {
-                    if (eligibleFamily(this) != familyId) {
-                        stopSelf()
-                        return@collect
+            for (command in snapshot.documents.sortedBy { it.getTimestamp("createdAt") }) {
+                when (command.getString("type")) {
+                    "audio_start", "screen_start", "camera_snapshot" -> sessionCommands.request(family, command)
+                    "audio_stop", "screen_stop" -> stopSession(familyId, command)
+                    "lock_now" -> {
+                        if (lockJobs[command.id]?.isActive == true) continue
+                        lockJobs[command.id] = scope.launch {
+                            try {
+                                while (eligibleFamily(this@LockCommandService) == familyId) {
+                                    try {
+                                        if (AppBlockingService.lockNow(familyId)) {
+                                            val completedAt = FieldValue.serverTimestamp()
+                                            firestore.batch()
+                                                .update(command.reference, mapOf("status" to "done", "completedAt" to completedAt))
+                                                .set(family.collection("commandResults").document(command.id), mapOf("completedAt" to completedAt))
+                                                .commit().await()
+                                            break
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        Log.w(TAG, "Could not acknowledge lock command", error)
+                                    }
+                                    delay(RETRY_DELAY_MS)
+                                }
+                            } finally {
+                                lockJobs.remove(command.id)
+                            }
+                        }
                     }
-                    if (AppBlockingService.lockNow(familyId)) break
-                    delay(RETRY_DELAY_MS)
                 }
-
-                val completedAt = FieldValue.serverTimestamp()
-                firestore.batch()
-                    .update(command.reference, mapOf("status" to "done", "completedAt" to completedAt))
-                    .set(family.collection("commandResults").document(command.id), mapOf("completedAt" to completedAt))
-                    .commit()
-                    .await()
             }
         }
+    }
+
+    private suspend fun stopSession(familyId: String, command: DocumentSnapshot) {
+        val sessionId = (command.get("payload") as? Map<*, *>)?.get("sessionId") as? String ?: return
+        val session = if (command.getString("type") == "audio_stop") AudioSessions.current(familyId)
+            else ScreenSessions.current(familyId)
+        val ack = FirebaseServices.firestore.collection("families").document(familyId)
+            .collection("commandResults").document(command.id)
+
+        FirebaseServices.firestore.runTransaction { transaction ->
+            if (transaction.get(command.reference).getString("status") != "pending") {
+                return@runTransaction Unit
+            }
+            val current = transaction.get(session)
+            if (current.getString("sessionId") == sessionId &&
+                current.getString("phase") in listOf("requested", "live")
+            ) {
+                transaction.update(session, "phase", "ended")
+            }
+            val completedAt = FieldValue.serverTimestamp()
+            transaction.update(command.reference, mapOf("status" to "done", "completedAt" to completedAt))
+            transaction.set(ack, mapOf("completedAt" to completedAt, "outcome" to "done"))
+        }.await()
     }
 
     override fun onDestroy() {

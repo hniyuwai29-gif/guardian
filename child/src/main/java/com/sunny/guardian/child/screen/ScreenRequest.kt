@@ -51,6 +51,7 @@ internal data class ScreenRequest(val familyId: String, val sessionId: String) {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .setTimeoutAfter(120_000L)
                 .build()
         )
     }
@@ -78,8 +79,12 @@ internal data class ScreenRequest(val familyId: String, val sessionId: String) {
 
         fun notificationsAllowed(context: Context): Boolean =
             notificationManager(context).let { manager ->
+                val channel = manager.getNotificationChannel(CHANNEL) ?: return false
+                val groupBlocked = android.os.Build.VERSION.SDK_INT >= 28 && channel.group?.let {
+                    manager.getNotificationChannelGroup(it)?.isBlocked
+                } == true
                 manager.areNotificationsEnabled() &&
-                    manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+                    channel.importance != NotificationManager.IMPORTANCE_NONE && !groupBlocked
             }
     }
 }

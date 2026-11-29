@@ -35,6 +35,7 @@ internal data class AudioRequest(val familyId: String, val sessionId: String) {
             .setContentText(context.getString(R.string.audio_request_hint))
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setTimeoutAfter(120_000L)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(REQUEST_NOTIFICATION, notification)

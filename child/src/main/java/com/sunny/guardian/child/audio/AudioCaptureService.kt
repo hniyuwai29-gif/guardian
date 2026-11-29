@@ -16,6 +16,7 @@ import androidx.core.app.ServiceCompat
 import com.google.firebase.firestore.Source
 import com.google.firebase.storage.StorageMetadata
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.locking.acknowledgeLiveSession
 import com.sunny.guardian.core.firebase.AudioSessions
 import com.sunny.guardian.core.firebase.FirebaseServices
 import kotlinx.coroutines.CancellationException
@@ -122,7 +123,7 @@ class AudioCaptureService : Service() {
             val chunks = Channel<ByteArray>(2)
             val capture = launch(Dispatchers.IO) {
                 try {
-                    capturePcm(request, chunks)
+                    capturePcm(request, chunks) { check(acknowledgeLiveSession(session, request.sessionId)) }
                 } finally {
                     chunks.close()
                 }
@@ -161,7 +162,7 @@ class AudioCaptureService : Service() {
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun capturePcm(request: AudioRequest, chunks: Channel<ByteArray>) = coroutineScope {
+    private suspend fun capturePcm(request: AudioRequest, chunks: Channel<ByteArray>, onStarted: suspend () -> Unit) = coroutineScope {
         if (!canCapture(request)) return@coroutineScope
         val rate = AudioSessions.SAMPLE_RATE
         val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -175,6 +176,7 @@ class AudioCaptureService : Service() {
             active.value = true
             recorder.startRecording()
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            onStarted()
 
             val frame = ShortArray(rate / 10)
             while (true) {
