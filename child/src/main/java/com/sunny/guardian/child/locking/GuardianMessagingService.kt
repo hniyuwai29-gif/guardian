@@ -1,10 +1,6 @@
 package com.sunny.guardian.child.locking
 
 import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
-import com.sunny.guardian.child.FamilyPreferences
-import java.time.Instant
-import java.time.ZoneId
 
 internal const val MANUAL_LOCK_FAMILY = "manual_lock_family"
 internal const val MANUAL_LOCK_UNTIL = "manual_lock_until"
@@ -13,26 +9,5 @@ class GuardianMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         // The worker fetches the current token, which may rotate again before it runs.
         LockTokenUploadWorker.enqueue(this)
-    }
-
-    override fun onMessageReceived(message: RemoteMessage) {
-        val familyId = FamilyPreferences.getFamilyId(this) ?: return
-        val data = message.data
-        if (data["familyId"] != familyId) return
-        if (data["command"] != "lock_now") return
-
-        val now = System.currentTimeMillis()
-        val sentAt = data["sentAt"]?.toLongOrNull() ?: return
-        if (sentAt !in (now - 300_000)..(now + 60_000)) return
-
-        val zone = ZoneId.systemDefault()
-        val until = Instant.ofEpochMilli(sentAt).atZone(zone).toLocalDate()
-            .plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        if (until <= now) return
-
-        FamilyPreferences.preferences(this).edit()
-            .putString(MANUAL_LOCK_FAMILY, familyId)
-            .putLong(MANUAL_LOCK_UNTIL, until)
-            .commit()
     }
 }
