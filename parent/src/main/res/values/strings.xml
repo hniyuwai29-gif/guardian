@@ -31,4 +31,8 @@
     <string name="screen_error">မျက်နှာပြင် မျှဝေမှုကို ဆောင်ရွက်၍ မရပါ။ ထပ်စမ်းပါ။</string>
     <string name="screen_start">တိုက်ရိုက်ကြည့်ရန် တောင်းဆိုမည်</string>
     <string name="screen_stop">မျှဝေမှု ရပ်ရန်</string>
+    <string name="session_command_pending">တောင်းဆိုချက်ကို စောင့်ဆိုင်းနေသည်။</string>
+    <string name="session_command_done">တောင်းဆိုချက်ကို ဆောင်ရွက်ပြီးပါပြီ။</string>
+    <string name="session_command_declined">ကလေးက တောင်းဆိုချက်ကို ငြင်းပယ်လိုက်သည်။</string>
+    <string name="session_command_failed">တောင်းဆိုချက်ကို မဆောင်ရွက်နိုင်ပါ။</string>
 </resources>

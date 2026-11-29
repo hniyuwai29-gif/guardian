@@ -26,6 +26,7 @@ import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageReference
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.locking.acknowledgeLiveSession
 import com.sunny.guardian.core.firebase.ScreenSessions
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -113,6 +114,7 @@ class ScreenCaptureService : Service() {
 
                 check(canShare(incoming))
                 startProjection(consent)
+                if (!acknowledgeLiveSession(incoming.document, incoming.sessionId)) return@launch
                 mutableSharing.value = true
                 launch {
                     while (canShare(incoming)) delay(250)

@@ -27,8 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.Source
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.locking.declineSessionCommand
 import com.sunny.guardian.child.polish.ChildSetupActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -50,7 +52,7 @@ class ScreenRequestActivity : ComponentActivity() {
                     endRequest(request, R.string.screen_error)
                 }
             } else {
-                endRequest(request, R.string.screen_inactive)
+                endRequest(request, R.string.screen_inactive, declined = result.resultCode == Activity.RESULT_CANCELED)
             }
         }
     }
@@ -95,7 +97,9 @@ class ScreenRequestActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val snapshot = request.document.get(Source.SERVER).await()
-                if (!request.matches(snapshot) || snapshot.getString("phase") != "requested") return@launch
+                if (!request.matches(snapshot) || snapshot.getString("phase") != "requested" ||
+                    snapshot.getTimestamp("expiresAt")?.let { Timestamp.now() < it } != true
+                ) return@launch
                 if (!ScreenRequest.notificationsAllowed(this@ScreenRequestActivity)) {
                     endRequest(request, R.string.screen_notifications_required)
                     return@launch
@@ -117,11 +121,12 @@ class ScreenRequestActivity : ComponentActivity() {
         }
     }
 
-    private fun endRequest(request: ScreenRequest, message: Int) {
+    private fun endRequest(request: ScreenRequest, message: Int, declined: Boolean = false) {
         status = message
         lifecycleScope.launch {
             try {
-                request.transition("requested", "ended")
+                if (declined) declineSessionCommand(request.document, request.sessionId)
+                else request.transition("requested", "ended")
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

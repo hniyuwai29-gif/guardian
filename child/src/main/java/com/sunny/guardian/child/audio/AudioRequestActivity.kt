@@ -23,13 +23,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.firebase.firestore.Source
 import com.sunny.guardian.child.R
 import com.sunny.guardian.core.firebase.AudioSessions
+import com.sunny.guardian.child.locking.declineSessionCommand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
 class AudioRequestActivity : ComponentActivity() {
@@ -118,11 +117,7 @@ class AudioRequestActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 withTimeout(5_000) {
-                    val ref = AudioSessions.current(request.familyId)
-                    val snapshot = ref.get(Source.SERVER).await()
-                    if (snapshot.getString("sessionId") == request.sessionId && snapshot.getString("phase") == "requested") {
-                        ref.update(mapOf("sessionId" to request.sessionId, "phase" to "ended")).await()
-                    }
+                    declineSessionCommand(AudioSessions.current(request.familyId), request.sessionId)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

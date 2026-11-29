@@ -63,7 +63,6 @@ import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
 import com.sunny.guardian.child.screen.ScreenCaptureService
 import com.sunny.guardian.child.screen.ScreenSharingStatus
-import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.camera.CameraSnapshotService
 import com.sunny.guardian.child.audio.AudioCaptureService
 import com.sunny.guardian.child.audio.AudioRequestActivity
@@ -212,16 +211,6 @@ class MainActivity : ComponentActivity() {
         LockCommandService.startIfEligible(this)
         LocationForegroundService.startIfEligible(this)
         WebFilterMonitor.refresh(this)
-    }
-
-    override fun onPostResume() {
-        super.onPostResume()
-        CameraRequest.dashboardVisible = true
-    }
-
-    override fun onPause() {
-        CameraRequest.dashboardVisible = false
-        super.onPause()
     }
 
     /**

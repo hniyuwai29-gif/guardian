@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,7 +26,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.google.firebase.firestore.MetadataChanges
 import com.sunny.guardian.core.firebase.AudioSessions
-import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.parent.commands.awaitSessionCommand
+import com.sunny.guardian.parent.commands.sendSessionCommand
+import com.sunny.guardian.parent.commands.sessionCommandStatus
 import com.sunny.guardian.parent.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,8 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
     val scope = rememberCoroutineScope()
     val session = remember { AudioScreenSession() }
     var openSessionId by remember(familyId) { mutableStateOf<String?>(null) }
+    var commandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
+    val commandStatus = sessionCommandStatus(familyId, commandId)
     var status by remember { mutableIntStateOf(R.string.audio_ready) }
 
     DisposableEffect(familyId) {
@@ -82,6 +87,7 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
         Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.audio_description))
         Text(stringResource(status))
+        if (commandId != null) Text(stringResource(commandStatus))
         val running = status == R.string.audio_waiting || status == R.string.audio_playing
         val existingSession = openSessionId
         Button(
@@ -93,7 +99,7 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
                     session.job = scope.launch {
                         if (existingSession != null) {
                             try {
-                                closeSession(mapOf("familyId" to familyId, "sessionId" to existingSession))
+                                commandId = closeSession(familyId, existingSession)
                                 status = R.string.audio_ended
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
@@ -104,7 +110,7 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
                         }
                         status = R.string.audio_waiting
                         try {
-                            listen(familyId) { status = R.string.audio_playing }
+                            listen(familyId, { commandId = it }) { status = R.string.audio_playing }
                             status = R.string.audio_ended
                         } catch (cancelled: CancellationException) {
                             status = R.string.audio_ended
@@ -125,35 +131,34 @@ private class AudioScreenSession(var job: Job? = null)
 
 private data class LiveState(val phase: String, val latest: Long)
 
-private suspend fun listen(familyId: String, onPlaying: () -> Unit) {
+private suspend fun listen(familyId: String, onCommand: (String) -> Unit, onPlaying: () -> Unit) {
     val sessionId = UUID.randomUUID().toString().replace("-", "")
-    val payload = mapOf("familyId" to familyId, "sessionId" to sessionId)
-    val functions = FirebaseServices.functions
-    val open = functions.getHttpsCallable("openAudioSession")
-        .withTimeout(12, java.util.concurrent.TimeUnit.SECONDS).call(payload)
+    var startId: String? = null
+    var stopRequired = true
     try {
-        open.await()
-        playSession(familyId, sessionId, onPlaying)
+        val commandId = withContext(NonCancellable) {
+            sendSessionCommand(familyId, "audio_start", mapOf("sessionId" to sessionId)).also {
+                startId = it
+                onCommand(it)
+            }
+        }
+        if (awaitSessionCommand(familyId, commandId) == "done") {
+            playSession(familyId, sessionId, onPlaying)
+        }
+        stopRequired = false
     } finally {
-        withContext(NonCancellable) {
+        if (startId != null && stopRequired) withContext(NonCancellable) {
             try {
-                // Wait for the open call to settle so a quick stop cannot overtake it.
-                if (!open.isComplete) withTimeoutOrNull(12_500) { open.await() }
-            } finally {
-                try {
-                    closeSession(payload)
-                } catch (error: Exception) {
-                    android.util.Log.d("GuardianAudio", "Remote stop failed", error)
-                }
+                onCommand(closeSession(familyId, sessionId))
+            } catch (error: Exception) {
+                android.util.Log.d("GuardianAudio", "Remote stop failed", error)
             }
         }
     }
 }
 
-private suspend fun closeSession(payload: Map<String, String>) {
-    FirebaseServices.functions.getHttpsCallable("closeAudioSession")
-        .withTimeout(5, java.util.concurrent.TimeUnit.SECONDS).call(payload).await()
-}
+private suspend fun closeSession(familyId: String, sessionId: String): String =
+    sendSessionCommand(familyId, "audio_stop", mapOf("sessionId" to sessionId))
 
 private suspend fun playSession(familyId: String, sessionId: String, onPlaying: () -> Unit) = coroutineScope {
     val latest = MutableStateFlow<Long?>(null)

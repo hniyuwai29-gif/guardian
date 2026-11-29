@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.Timestamp
-import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.UploadTask
 import com.sunny.guardian.child.R
@@ -28,6 +28,7 @@ import com.sunny.guardian.core.firebase.CameraSnapshots
 import com.sunny.guardian.core.firebase.FirebaseServices
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -88,18 +89,27 @@ class CameraSnapshotService : LifecycleService() {
     private suspend fun captureSnapshot(request: CameraRequest): Int {
         val uid = FirebaseServices.auth.currentUser?.uid ?: return R.string.camera_failed
         val requestRef = CameraSnapshots.request(request.familyId, request.photoId)
-        val record = requestRef.get(Source.SERVER).await()
-        val facing = record.getString("facing")
-        if (record.getString("status") != "pending" || record.getString("childUid") != uid) {
-            return R.string.camera_inactive
+        while (!notificationVisible()) {
+            check(CameraRequest.allowed(this))
+            delay(100)
         }
+        val record = FirebaseServices.firestore.runTransaction { transaction ->
+            val current = transaction.get(requestRef)
+            if (current.getString("status") != "pending" || current.getString("childUid") != uid ||
+                current.getBoolean("captureApproved") == true
+            ) return@runTransaction null
+            transaction.update(requestRef, "captureApproved", true)
+            current
+        }.await() ?: return R.string.camera_inactive
+        val facing = record.getString("facing")
+        val expiresAt = record.getTimestamp("expiresAt") ?: return R.string.camera_inactive
         val selector = when (facing) {
             "front" -> CameraSelector.DEFAULT_FRONT_CAMERA
             "back" -> CameraSelector.DEFAULT_BACK_CAMERA
             else -> return R.string.camera_failed
         }
         val cameraProvider = ProcessCameraProvider.awaitInstance(this)
-        check(CameraRequest.allowed(this))
+        check(CameraRequest.allowed(this) && notificationVisible() && Timestamp.now() < expiresAt)
         provider = cameraProvider
         val resolution = ResolutionSelector.Builder()
             .setResolutionStrategy(ResolutionStrategy(
@@ -113,8 +123,16 @@ class CameraSnapshotService : LifecycleService() {
 
         val imageFile = File.createTempFile("snapshot-", ".jpg", cacheDir)
         file = imageFile
-        val takenAt = takePicture(imageCapture, imageFile)
-        releaseCamera()
+        val visibilityCheck = lifecycleScope.launch {
+            while (CameraRequest.allowed(this@CameraSnapshotService) && notificationVisible()) delay(100)
+            stopSelf()
+        }
+        val takenAt = try {
+            takePicture(imageCapture, imageFile)
+        } finally {
+            releaseCamera()
+            visibilityCheck.cancel()
+        }
         check(imageFile.length() in 1..CameraSnapshots.MAX_BYTES)
         val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
         val task = CameraSnapshots.image(request.familyId, request.photoId)
@@ -122,10 +140,16 @@ class CameraSnapshotService : LifecycleService() {
         upload = task
         task.await()
 
+        val family = FirebaseServices.firestore.collection("families").document(request.familyId)
+        val completedAt = FieldValue.serverTimestamp()
         FirebaseServices.firestore.batch()
             .set(CameraSnapshots.history(request.familyId).document(request.photoId),
                 mapOf("takenAt" to takenAt, "facing" to facing, "takenBy" to uid))
             .update(requestRef, "status", "complete")
+            .update(family.collection("commands").document(request.photoId),
+                mapOf("status" to "done", "completedAt" to completedAt))
+            .set(family.collection("commandResults").document(request.photoId),
+                mapOf("completedAt" to completedAt, "outcome" to "done"))
             .commit().await()
         pending = null
         return R.string.camera_finished
@@ -165,8 +189,11 @@ class CameraSnapshotService : LifecycleService() {
             .addAction(0, getString(R.string.camera_stop), stop)
             .build()
         val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
-        ServiceCompat.startForeground(this, 120, notification, type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
+
+    private fun notificationVisible(): Boolean =
+        CameraRequest.notificationManager(this).activeNotifications.any { it.id == NOTIFICATION_ID }
 
     private fun releaseCamera() {
         capture?.let { provider?.unbind(it) }
@@ -183,6 +210,7 @@ class CameraSnapshotService : LifecycleService() {
     }
 
     companion object {
+        private const val NOTIFICATION_ID = 120
         private const val STOP = "com.sunny.guardian.child.camera.STOP"
         private val mutableStatus = MutableStateFlow(R.string.camera_inactive)
         val status = mutableStatus.asStateFlow()

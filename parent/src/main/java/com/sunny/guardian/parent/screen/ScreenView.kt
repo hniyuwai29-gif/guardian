@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -24,7 +25,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.MetadataChanges
-import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.parent.commands.sendSessionCommand
+import com.sunny.guardian.parent.commands.sessionCommandStatus
 import com.sunny.guardian.core.firebase.ScreenSessions
 import com.sunny.guardian.parent.R
 import java.util.UUID
@@ -43,6 +45,8 @@ internal fun ScreenView(familyId: String) {
     var session by remember { mutableStateOf<ScreenSession?>(null) }
     var serverReady by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var commandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
+    val commandStatus = sessionCommandStatus(familyId, commandId)
     var error by remember { mutableStateOf(false) }
 
     DisposableEffect(familyId) {
@@ -105,17 +109,18 @@ internal fun ScreenView(familyId: String) {
             frameError -> R.string.screen_frame_error
             else -> R.string.screen_live
         }))
+        if (commandId != null) Text(stringResource(commandStatus))
         Button(
-            enabled = !busy && (serverReady || current != null),
+            enabled = !busy && (serverReady || current != null) &&
+                (current != null || commandId == null || commandStatus != R.string.session_command_pending),
             onClick = {
                 busy = true
                 error = false
                 val id = current?.id ?: UUID.randomUUID().toString().replace("-", "")
-                val callable = if (current == null) "openScreenSession" else "closeScreenSession"
+                val type = if (current == null) "screen_start" else "screen_stop"
                 scope.launch {
                     try {
-                        FirebaseServices.functions.getHttpsCallable(callable)
-                            .call(mapOf("familyId" to familyId, "sessionId" to id)).await()
+                        commandId = sendSessionCommand(familyId, type, mapOf("sessionId" to id))
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (_: Exception) {

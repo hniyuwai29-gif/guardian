@@ -80,22 +80,41 @@ service cloud.firestore {
       allow delete: if false;
 
       // --------------------------------
-      // Lock commands and their parent-visible acknowledgements
+      // Commands and their parent-visible acknowledgements
       // --------------------------------
+
+      function isSessionCommand(type) {
+        return type in ["audio_start", "audio_stop", "camera_snapshot", "screen_start", "screen_stop"];
+      }
+
+      function validCommandPayload(command) {
+        return (command.type == "lock_now" && !command.keys().hasAny(["payload"]))
+          || (command.type == "camera_snapshot"
+            && command.payload is map
+            && command.payload.keys().hasOnly(["facing"])
+            && command.payload.facing in ["front", "back"])
+          || (command.type in ["audio_start", "audio_stop", "screen_start", "screen_stop"]
+            && command.payload is map
+            && command.payload.keys().hasOnly(["sessionId"])
+            && command.payload.sessionId is string
+            && command.payload.sessionId.matches("[a-f0-9]{32}"));
+      }
 
       match /commands/{commandId} {
         allow read: if isChild(familyId);
 
         allow create: if isParent(familyId)
           && familyData(familyId).childDeviceId != ""
-          && request.resource.data.keys().hasOnly(["type", "createdAt", "status", "createdBy"])
-          && request.resource.data.type == "lock_now"
+          && request.resource.data.keys().hasOnly(["type", "createdAt", "status", "createdBy", "payload"])
+          && validCommandPayload(request.resource.data)
+          && (request.resource.data.type == "lock_now"
+            || (commandId.matches("[A-Za-z0-9]{20}") && familyData(familyId).get("active", true) == true))
           && request.resource.data.createdAt == request.time
           && request.resource.data.status == "pending"
           && request.resource.data.createdBy == request.auth.uid;
 
         allow update: if isChild(familyId)
-          && resource.data.type == "lock_now"
+          && (resource.data.type == "lock_now" || isSessionCommand(resource.data.type))
           && resource.data.status == "pending"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "completedAt"])
           && request.resource.data.status == "done"
@@ -112,7 +131,11 @@ service cloud.firestore {
         allow get: if isParent(familyId);
 
         allow create: if isChild(familyId)
-          && request.resource.data.keys().hasOnly(["completedAt"])
+          && ((get(commandPath()).data.type == "lock_now"
+              && request.resource.data.keys().hasOnly(["completedAt"]))
+            || (isSessionCommand(get(commandPath()).data.type)
+              && request.resource.data.keys().hasOnly(["completedAt", "outcome"])
+              && request.resource.data.outcome in ["done", "declined", "failed"]))
           && request.resource.data.completedAt == request.time
           && get(commandPath()).data.status == "pending"
           && getAfter(commandPath()).data.status == "done"
@@ -329,23 +352,45 @@ service cloud.firestore {
             && familyData(familyId).childDeviceId != "";
         }
 
-        // The callable creates sessions and handles parent stops. The child's
-        // metadata read lets it verify requests and react to a stop.
+        function sessionCommand(id) {
+          return get(/databases/$(database)/documents/families/$(familyId)/commands/$(id)).data;
+        }
+
+        function validSessionCreation() {
+          let session = request.resource.data;
+          let command = sessionCommand(session.commandId);
+          return session.keys().hasOnly(["sessionId", "commandId", "childUid", "phase", "latest", "expiresAt"])
+            && session.childUid == request.auth.uid
+            && session.phase == "requested" && session.latest == -1
+            && session.sessionId == command.payload.sessionId
+            && command.status == "pending"
+            && session.expiresAt == command.createdAt + duration.value(2, "m")
+            && request.time < session.expiresAt
+            && ((captureCollection == "audioSessions" && command.type == "audio_start")
+              || (captureCollection == "screenSessions" && command.type == "screen_start"));
+        }
+
         allow get: if sameActivePair() && (isParent(familyId) || isChild(familyId));
+        allow create: if sameActivePair() && isChild(familyId) && validSessionCreation();
         allow update: if sameActivePair() && isChild(familyId)
-          && resource.data.childUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["phase", "latest"])
           && (
-            (resource.data.phase == "requested"
-              && request.resource.data.phase in ["live", "ended"]
-              && request.resource.data.latest == resource.data.latest)
-            || (resource.data.phase == "live"
-              && request.resource.data.phase == "live"
-              && request.resource.data.latest is int
-              && request.resource.data.latest == resource.data.latest + 1)
-            || (resource.data.phase == "live"
-              && request.resource.data.phase == "ended"
-              && request.resource.data.latest == resource.data.latest)
+            (resource.data.phase == "ended" && validSessionCreation()
+              && (!resource.data.keys().hasAny(["commandId"])
+                || sessionCommand(resource.data.commandId).status == "done"))
+            || (resource.data.childUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["phase", "latest"])
+              && (
+                (resource.data.phase == "requested"
+                  && request.resource.data.latest == resource.data.latest
+                  && (request.resource.data.phase == "ended"
+                    || (request.resource.data.phase == "live" && request.time < resource.data.expiresAt)))
+                || (resource.data.phase == "live"
+                  && ((request.resource.data.phase == "live"
+                      && request.resource.data.latest is int
+                      && request.resource.data.latest == resource.data.latest + 1)
+                    || (request.resource.data.phase == "ended"
+                      && request.resource.data.latest == resource.data.latest)))
+              ))
           );
       }
 
@@ -354,19 +399,40 @@ service cloud.firestore {
       }
 
       match /cameraRequests/{photoId} {
-        allow get: if activeCameraPair()
-          && (isParent(familyId) || (isChild(familyId)
-            && resource.data.childUid == request.auth.uid
-            && request.time < resource.data.expiresAt));
+        function cameraCommand() {
+          return get(/databases/$(database)/documents/families/$(familyId)/commands/$(photoId)).data;
+        }
+
+        allow get: if activeCameraPair() && (isParent(familyId) || isChild(familyId));
+
+        allow create: if activeCameraPair() && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["childUid", "commandId", "facing", "expiresAt", "status"])
+          && request.resource.data.childUid == request.auth.uid
+          && request.resource.data.commandId == photoId
+          && request.resource.data.status == "pending"
+          && cameraCommand().type == "camera_snapshot"
+          && cameraCommand().status == "pending"
+          && request.resource.data.facing == cameraCommand().payload.facing
+          && request.resource.data.expiresAt == cameraCommand().createdAt + duration.value(2, "m")
+          && request.time < request.resource.data.expiresAt;
 
         allow update: if activeCameraPair() && isChild(familyId)
           && resource.data.childUid == request.auth.uid
           && resource.data.status == "pending"
           && request.time < resource.data.expiresAt
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
-          && (request.resource.data.status == "failed"
-            || (request.resource.data.status == "complete"
-              && existsAfter(/databases/$(database)/documents/families/$(familyId)/camera/$(photoId))));
+          && (
+            (!resource.data.get("captureApproved", false)
+              && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["captureApproved"])
+                && request.resource.data.captureApproved == true
+                && cameraCommand().status == "pending"))
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+              && (request.resource.data.status == "failed"
+                || (request.resource.data.status == "declined"
+                  && !resource.data.get("captureApproved", false))
+                || (request.resource.data.status == "complete"
+                  && resource.data.get("captureApproved", false)
+                  && existsAfter(/databases/$(database)/documents/families/$(familyId)/camera/$(photoId)))))
+          );
       }
 
       match /camera/{photoId} {
@@ -378,6 +444,7 @@ service cloud.firestore {
         allow create: if activeCameraPair() && isChild(familyId)
           && snapshotRequest().childUid == request.auth.uid
           && snapshotRequest().status == "pending"
+          && snapshotRequest().captureApproved == true
           && request.time < snapshotRequest().expiresAt
           && getAfter(/databases/$(database)/documents/families/$(familyId)/cameraRequests/$(photoId)).data.status == "complete"
           && request.resource.data.keys().hasOnly(["takenAt", "facing", "takenBy"])
