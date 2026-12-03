@@ -111,7 +111,7 @@ internal fun ParentHome(family: String, lifecycle: Lifecycle, imageIntent: Int, 
                                 Entry("မိသားစု QR ကုဒ်", Icons.Default.QrCode, pair)
                             } else {
                                 for (item in listOf(Page.Update, Page.Web, Page.Week)) Entry(item.label, item.icon) { page = item }
-                                Text("Guardian Parent 1.9.0")
+                                Text("Guardian Parent 1.10.0")
                             }
                             Text("မိသားစု · " + family.take(12))
                         }
@@ -160,7 +160,12 @@ private fun DeviceCards(family: String, minutes: Int?, loading: Boolean, open: (
         LockNowButton(family)
         LockNowButton(family, unlock = true)
         Entry("အနားယူချိန်နှင့် ကန့်သတ်ချက်များ", Icons.Default.Timer, apps)
-        Entry("အမြဲ ခွင့်ပြုထားသော အက်ပ်များ", Icons.Default.CheckCircle, apps)
+        Entry("အနားယူချိန် သက်ရောက်မည့် နေရာ", Icons.Default.LocationOn) {
+            context.startActivity(Intent(context, BlockedAppsActivity::class.java).putExtra("editor", "zone"))
+        }
+        Entry("အမြဲ ခွင့်ပြုထားသော အက်ပ်များ", Icons.Default.CheckCircle) {
+            context.startActivity(Intent(context, BlockedAppsActivity::class.java).putExtra("editor", "allowed"))
+        }
         Entry("အက်ပ် စီမံခန့်ခွဲမှု", Icons.Default.Apps, apps)
         Entry("ထည့်သွင်းထားသော အက်ပ်များ", Icons.Default.List, apps)
         ListItem(headlineContent = { Text("အက်ပ်အသစ်များ အလိုအလျောက် ပိတ်ရန်") },

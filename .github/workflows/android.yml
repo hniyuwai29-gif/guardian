@@ -49,7 +49,7 @@ jobs:
           } > local.properties
 
       - name: Build parent + child debug APKs
-        run: gradle :parent:assembleDebug :child:assembleDebug --stacktrace
+        run: gradle testDebugUnitTest :parent:assembleDebug :child:assembleDebug --stacktrace
 
       - name: Measure uncompressed APK file sizes
         env:

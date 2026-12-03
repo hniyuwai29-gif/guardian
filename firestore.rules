@@ -244,11 +244,28 @@ service cloud.firestore {
         allow update: if paired() && isParent(familyId) && resource.data.status == "pending"
           && resource.data.childDeviceId == familyData(familyId).childDeviceId
           && request.resource.data.status in ["approved", "denied"]
+          && (!request.resource.data.keys().hasAny(["approvedAt"]) ||
+              (request.resource.data.status == "approved" && request.resource.data.approvedAt == request.time))
           && ((resource.data.type == "extra_time" && request.resource.data.status == "approved"
             && request.resource.data.approvedMinutes == resource.data.minutes
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "approvedMinutes"]))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "approvedMinutes", "approvedAt"]))
             || ((request.resource.data.status == "denied" || resource.data.type == "app_unlock")
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "approvedAt"])));
+      }
+
+      match /settings/alwaysAllowed/packages/{pkg} {
+        allow read: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isParent(familyId)
+          && pkg.size() <= 255 && pkg.matches("[A-Za-z0-9_]+([.][A-Za-z0-9_]+)+")
+          && request.resource.data.keys().hasOnly(["allowed"]) && request.resource.data.allowed == true;
+        allow delete: if settingsPair() && isParent(familyId);
+      }
+      match /settings/downtimeZone {
+        allow get: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isParent(familyId)
+          && request.resource.data.keys().hasOnly(["zoneId"])
+          && request.resource.data.zoneId is string
+          && request.resource.data.zoneId.matches("[A-Za-z0-9_-]{0,128}");
       }
 
       function settingsPair() {
