@@ -221,13 +221,13 @@ class AppBlockingService : AccessibilityService() {
         phoneLocked = locked
 
         val app = foregroundPackage
-        if (app == packageName || app in grants.allowed) return
+        if (app == packageName || app in grants.allowed ||
+            (app != null && grants.unlocked(app, now.toInstant().toEpochMilli()))) return
         if (app != null && app !in SYSTEM_PACKAGES) {
             val blockPhone = locked && !isExemptFromPhoneLock(app)
             val blockApp = app != packageName && app in rule?.blockedApps.orEmpty() && !isHomeApp(app)
             val reason = when {
                 blockPhone -> R.string.phone_time_up
-                grants.unlocked(app, now.toInstant().toEpochMilli()) -> null
                 blockApp -> R.string.app_blocking_locked
                 else -> scheduleReason(app, now)
             }

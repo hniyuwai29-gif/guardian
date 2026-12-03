@@ -39,7 +39,10 @@ internal class GeofenceMonitor(
             }
         }
 
-        if (!fix.hasAccuracy() || !fix.accuracy.isFinite() || fix.accuracy <= 0f) return
+        if (!fix.hasAccuracy() || !fix.accuracy.isFinite() || fix.accuracy <= 0f) {
+            state.edit().remove("confirmedInside").remove("confirmedAt").apply()
+            return
+        }
 
         val distance = FloatArray(1)
         val insideZones = mutableSetOf<String>()
@@ -102,6 +105,8 @@ internal class GeofenceMonitor(
         fun recentlyInside(context: Context, familyId: String, uid: String, zone: String, now: Long): Boolean {
             if (!LocationPreferences.isEnabled(context) || LocationPreferences.getFamilyId(context) != familyId ||
                 !LocationForegroundService.isIndicatorVisible(context)) return false
+            val collector = LocationCollector(context)
+            if (!collector.hasLocationPermission() || !collector.hasBackgroundPermission()) return false
             val stored = context.getSharedPreferences("geofences_${familyId}_$uid", Context.MODE_PRIVATE)
             return stored.getString("session", null) == LocationPreferences.sharingSession(context) &&
                 now - stored.getLong("confirmedAt", 0) in 0L..1_800_000L &&
