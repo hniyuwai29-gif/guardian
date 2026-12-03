@@ -8,7 +8,6 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.sunny.guardian.child.alerts.AlertsService
 import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
@@ -29,6 +28,8 @@ import java.util.concurrent.TimeUnit
  */
 internal object ServiceRestarter {
     private const val TAG = "GuardianBoot"
+    private const val PREFS = "guardian_boot"
+    private const val KEY_USAGE_WANTED = "usage_tracking_wanted"
     private const val RESTART_WORK = "guardian-service-restart"
     private const val WATCHDOG_WORK = "guardian-watchdog"
 
@@ -58,25 +59,23 @@ internal object ServiceRestarter {
     }
 
     /**
-     * Usage tracking counts as wanted only while its periodic upload work is
-     * still scheduled. Pressing stop in the app cancels that work, and the
-     * watchdog then leaves the usage service off.
+     * Usage tracking counts as wanted only while the start/stop choice in
+     * the app says so. Pressing stop clears the flag, and the watchdog
+     * then leaves the usage service off.
      */
+    fun setUsageTrackingWanted(context: Context, wanted: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_USAGE_WANTED, wanted)
+            .apply()
+    }
+
     fun isUsageTrackingWanted(context: Context): Boolean {
         if (UsageTrackingConfig.getFamilyId(context) == null) return false
-        return try {
-            WorkManager.getInstance(context)
-                .getWorkInfosForUniqueWork(UsageTrackingConfig.WORK_NAME)
-                .get()
-                .any {
-                    it.state == WorkInfo.State.ENQUEUED ||
-                        it.state == WorkInfo.State.RUNNING ||
-                        it.state == WorkInfo.State.BLOCKED
-                }
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not read usage work state", error)
-            false
-        }
+        return context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_USAGE_WANTED, false)
     }
 
     /**
