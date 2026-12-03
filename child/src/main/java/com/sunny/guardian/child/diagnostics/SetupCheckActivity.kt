@@ -24,6 +24,7 @@ private data class Check(val title: String, val pass: Boolean?, val hint: String
 
 class SetupCheckActivity : ComponentActivity() {
     private var rows by mutableStateOf<List<Check>>(emptyList())
+    private var pendingUpdate by mutableStateOf<UpdateChecker.PendingUpdate?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +34,17 @@ class SetupCheckActivity : ComponentActivity() {
                 Text(getString(R.string.boot_diagnostics_help))
                 Button(onClick = { startActivity(Intent(this, DiagnosticsActivity::class.java)) }) {
                     Text("စက်တွင်း ဖြစ်ရပ်မှတ်တမ်း")
+                }
+                pendingUpdate?.let { update ->
+                    Text("အသစ် ရရှိနိုင်သည် — v${update.versionName} (${update.versionCode})")
+                    if (update.notes.isNotBlank()) Text(update.notes)
+                    Button(onClick = {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(this, "ဘရောက်ဇာ မတွေ့ပါ။", Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text("အသစ် ဒေါင်းလုဒ် လုပ်ရန်") }
                 }
                 if (com.sunny.guardian.child.FamilyPreferences.getFamilyId(this) != null) {
                     Text("မိဘထံ စက်အခြေအနေ အလိုအလျောက် မျှဝေနေသည် — နောက်ဆုံး ဆက်သွယ်ချိန်၊ ဘက်ထရီ၊ အက်ပ်ဗားရှင်းနှင့် ခွင့်ပြုချက်များ (၅ မိနစ်ခန့်တစ်ခါ)။")
@@ -59,6 +71,7 @@ class SetupCheckActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        pendingUpdate = UpdateChecker.pending(this)
         val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         val bytes = StatFs(filesDir.path).availableBytes
         val minSdk = applicationInfo.minSdkVersion
