@@ -19,6 +19,7 @@ import com.sunny.guardian.child.R
 
 class UsageForegroundService : Service() {
     override fun onDestroy() {
+        isRunning = false
         super.onDestroy()
         DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — UsageForegroundService")
     }
@@ -26,6 +27,7 @@ class UsageForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — UsageForegroundService")
 
         createNotificationChannel()
@@ -158,6 +160,11 @@ class UsageForegroundService : Service() {
     }
 
     companion object {
+
+        /** Step 29 watchdog liveness flag. */
+        @Volatile
+        var isRunning: Boolean = false
+            internal set
 
         /**
          * Start the visible foreground service.
