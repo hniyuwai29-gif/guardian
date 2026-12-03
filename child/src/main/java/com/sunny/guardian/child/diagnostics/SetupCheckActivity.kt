@@ -29,6 +29,7 @@ class SetupCheckActivity : ComponentActivity() {
         setContent {
             PolishScreen(R.string.install_check_title, onBack = { finish() }) {
                 Text("Guardian • ထည့်သွင်းပြီးနောက် စစ်ဆေးချက်။ ယခင် APK ထည့်သွင်းမှု အမှားကို ဤအက်ပ်က ပြန်ဖတ်၍ မရပါ။")
+                Text(getString(R.string.boot_diagnostics_help))
                 Button(onClick = { startActivity(Intent(this, DiagnosticsActivity::class.java)) }) {
                     Text("စက်တွင်း ဖြစ်ရပ်မှတ်တမ်း")
                 }
