@@ -259,6 +259,26 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      match /config/{docId} {
+        function pairedConfig() {
+          let f = familyData(familyId);
+          return docId == "appUpdate" && f.get("active", true) == true && f.childDeviceId != "";
+        }
+        function validUpdate(d) {
+          return d.keys().hasOnly(["latestVersionCode", "latestVersionName", "childDownloadUrl", "parentDownloadUrl", "notes", "updatedAt"])
+            && d.latestVersionCode is int && d.latestVersionCode >= 1
+            && d.latestVersionName is string && d.latestVersionName.size() <= 32
+            && d.childDownloadUrl is string && d.childDownloadUrl.size() <= 2048 && d.childDownloadUrl.matches("^https://.*")
+            && d.parentDownloadUrl is string && d.parentDownloadUrl.size() <= 2048 && d.parentDownloadUrl.matches("^https://.*")
+            && d.notes is string && d.notes.size() <= 500
+            && d.updatedAt == request.time;
+        }
+
+        allow get: if (isParent(familyId) || isChild(familyId)) && pairedConfig();
+        allow create, update: if isParent(familyId) && pairedConfig() && validUpdate(request.resource.data);
+        allow delete: if false;
+      }
+
       match /locations/{locationId} {
 
         function activeLocationPair() {
