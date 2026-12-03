@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.usage
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,9 +18,15 @@ import com.sunny.guardian.child.MainActivity
 import com.sunny.guardian.child.R
 
 class UsageForegroundService : Service() {
+    override fun onDestroy() {
+        super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — UsageForegroundService")
+    }
+
 
     override fun onCreate() {
         super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — UsageForegroundService")
 
         createNotificationChannel()
     }

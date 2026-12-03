@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.polish
 
+import com.sunny.guardian.child.diagnostics.SetupCheckActivity
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -68,6 +69,9 @@ class ChildSetupActivity : ComponentActivity() {
         setContent {
             PolishScreen(R.string.setup_title, onBack = { finish() }) {
                 Text(stringResource(R.string.setup_intro))
+                Button(onClick = { startActivity(Intent(this@ChildSetupActivity, SetupCheckActivity::class.java)) }) {
+                    Text(stringResource(R.string.install_check_title))
+                }
                 permissions.forEach { step -> PermissionCard(step) }
                 Text(stringResource(R.string.setup_pair_again))
                 Button(onClick = { startActivity(Intent(this@ChildSetupActivity, TransparencyActivity::class.java)) }) {

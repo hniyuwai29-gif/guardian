@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.alerts
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -21,6 +22,11 @@ import com.sunny.guardian.child.polish.TransparencyActivity
 import com.sunny.guardian.core.firebase.FirebaseServices
 
 class AlertsService : Service() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — AlertsService")
+    }
+
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
     private val episodes by lazy { getSharedPreferences("guardian_alert_episodes", MODE_PRIVATE) }
     private val appNames = mutableMapOf<String, String>()
@@ -151,6 +157,7 @@ class AlertsService : Service() {
             unregisterReceiver(batteryReceiver)
         }
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — AlertsService")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

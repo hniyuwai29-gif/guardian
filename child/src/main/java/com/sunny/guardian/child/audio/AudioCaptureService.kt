@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.audio
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -38,6 +39,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class AudioCaptureService : Service() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — AudioCaptureService")
+    }
+
     private var job: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -208,6 +214,7 @@ class AudioCaptureService : Service() {
     override fun onDestroy() {
         job?.cancel()
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — AudioCaptureService")
     }
 
     companion object {

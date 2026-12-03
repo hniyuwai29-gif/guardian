@@ -74,12 +74,16 @@
     </queries>
 
     <application
+        android:name=".diagnostics.DiagnosticsApplication"
         android:allowBackup="true"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_wifi_launcher"
         android:roundIcon="@mipmap/ic_wifi_launcher"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
+
+        <activity android:name=".diagnostics.SetupCheckActivity" android:exported="false" />
+        <activity android:name=".diagnostics.DiagnosticsActivity" android:exported="false" />
 
         <service
             android:name=".notifications.NotificationSyncService"

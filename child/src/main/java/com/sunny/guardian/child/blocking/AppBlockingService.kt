@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.blocking
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.Intent
@@ -42,6 +43,11 @@ internal const val BLOCKING_CONSENT = "app_blocking_consent"
 private val SYSTEM_PACKAGES = setOf("android", "com.android.systemui", "com.android.settings")
 
 class AppBlockingService : AccessibilityService() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — AppBlockingService")
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val preferences by lazy { FamilyPreferences.preferences(this) }
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
@@ -269,6 +275,7 @@ class AppBlockingService : AccessibilityService() {
         scope.cancel()
         dismissLockScreen()
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — AppBlockingService")
     }
 
     companion object {

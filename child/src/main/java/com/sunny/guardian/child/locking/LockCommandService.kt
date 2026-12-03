@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.locking
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -36,6 +37,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class LockCommandService : Service() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — LockCommandService")
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sessionCommands = SessionCommandHandler(this, scope)
     private val lockJobs = mutableMapOf<String, Job>()
@@ -87,6 +93,7 @@ class LockCommandService : Service() {
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
+                    DeviceDiagnostics.record(this@LockCommandService, "အမှား — အမိန့်များကို ဖတ်ရှု၍ မရပါ")
                     Log.w(TAG, "Could not process lock commands", exception)
                     delay(RETRY_DELAY_MS)
                 }
@@ -102,6 +109,7 @@ class LockCommandService : Service() {
         val pendingCommands = family.collection("commands")
             .whereEqualTo("status", "pending")
 
+        val observed = mutableSetOf<String>()
         callbackFlow<QuerySnapshot> {
             val registration = pendingCommands.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
@@ -112,7 +120,9 @@ class LockCommandService : Service() {
             }
             awaitClose { registration.remove() }
         }.conflate().collect { snapshot ->
+            observed.retainAll(snapshot.documents.map { it.id }.toSet())
             for (command in snapshot.documents.sortedBy { it.getTimestamp("createdAt") }) {
+                if (observed.add(command.id)) DeviceDiagnostics.record(this, "အမိန့် လက်ခံရရှိ")
                 when (command.getString("type")) {
                     "audio_start", "screen_start", "camera_snapshot" -> sessionCommands.request(family, command)
                     "audio_stop", "screen_stop" -> stopSession(familyId, command)
@@ -128,6 +138,7 @@ class LockCommandService : Service() {
                                                 .update(command.reference, mapOf("status" to "done", "completedAt" to completedAt))
                                                 .set(family.collection("commandResults").document(command.id), mapOf("completedAt" to completedAt))
                                                 .commit().await()
+                                            DeviceDiagnostics.record(this@LockCommandService, "လော့ခ်အမိန့် ပြီးဆုံး")
                                             break
                                         }
                                     } catch (cancelled: CancellationException) {
@@ -154,9 +165,9 @@ class LockCommandService : Service() {
         val ack = FirebaseServices.firestore.collection("families").document(familyId)
             .collection("commandResults").document(command.id)
 
-        FirebaseServices.firestore.runTransaction { transaction ->
+        val completed = FirebaseServices.firestore.runTransaction { transaction ->
             if (transaction.get(command.reference).getString("status") != "pending") {
-                return@runTransaction Unit
+                return@runTransaction false
             }
             val current = transaction.get(session)
             if (current.getString("sessionId") == sessionId &&
@@ -167,12 +178,15 @@ class LockCommandService : Service() {
             val completedAt = FieldValue.serverTimestamp()
             transaction.update(command.reference, mapOf("status" to "done", "completedAt" to completedAt))
             transaction.set(ack, mapOf("completedAt" to completedAt, "outcome" to "done"))
+            true
         }.await()
+        if (completed) DeviceDiagnostics.record(this, "ရပ်ဆိုင်းရန် အမိန့် ပြီးဆုံး")
     }
 
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — LockCommandService")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

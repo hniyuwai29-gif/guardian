@@ -48,4 +48,6 @@
     <string name="error_start_usage">အက်ပ်သုံးချိန် မှတ်တမ်းတင်ခြင်းကို စတင်၍ မရပါ။</string>
     <string name="error_start_location">တည်နေရာ မျှဝေခြင်းကို စတင်၍ မရပါ။</string>
     <string name="transparency_geofencing">တည်နေရာ မျှဝေထားချိန်တွင် မိဘ သတ်မှတ်ထားသော ဘေးကင်းဇုန်များကို တည်နေရာအသစ် ရတိုင်း စစ်ဆေးပါသည်။ ဇုန်တစ်ခုသို့ ဝင်ရောက်ခြင်း သို့မဟုတ် ထွက်ခွာခြင်းကို တွေ့ရှိပါက မိဘထံ ဇုန်အမည်နှင့် အချိန်ကို ပေးပို့ပါသည်။</string>
+    <string name="install_check_title">ထည့်သွင်းမှု စစ်ဆေးရန်</string>
+    <string name="local_diagnostics_title">Guardian စက်တွင်း ဖြစ်ရပ်မှတ်တမ်း</string>
 </resources>

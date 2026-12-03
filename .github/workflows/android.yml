@@ -49,6 +49,23 @@ jobs:
       - name: Build parent + child debug APKs
         run: gradle :parent:assembleDebug :child:assembleDebug --stacktrace
 
+      - name: Measure uncompressed APK file sizes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          for app in parent child; do
+            stat -c "$app current %s bytes" "$app"/build/outputs/apk/debug/*.apk
+          done
+          if [[ -n "$BASE_SHA" ]]; then
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?head_sha=$BASE_SHA&event=push&status=success" --jq '.workflow_runs[0].id // empty')
+            if [[ -n "$run_id" ]] && gh run download "$run_id" --pattern 'guardian-*-debug' --dir "$RUNNER_TEMP/base-apks"; then
+              for app in parent child; do
+                stat -c "$app base %s bytes" "$RUNNER_TEMP/base-apks/guardian-$app-debug"/*.apk
+              done
+            fi
+          fi
+
       - name: Upload parent APK
         uses: actions/upload-artifact@v4
         with:

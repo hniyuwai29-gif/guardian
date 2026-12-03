@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.location
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -20,6 +21,11 @@ import com.sunny.guardian.child.MainActivity
 import com.sunny.guardian.child.R
 
 class LocationForegroundService : Service() {
+    override fun onDestroy() {
+        super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — LocationForegroundService")
+    }
+
 
     companion object {
 
@@ -86,6 +92,7 @@ class LocationForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — LocationForegroundService")
         createChannel()
     }
 

@@ -1,5 +1,6 @@
 package com.sunny.guardian.child
 
+import com.sunny.guardian.child.diagnostics.SetupCheckActivity
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -793,6 +794,12 @@ private fun UsageGuideScreen(
 @Composable
 private fun ChildHelpLinks() {
     val context = LocalContext.current
+    OutlinedButton(
+        onClick = { context.startActivity(Intent(context, SetupCheckActivity::class.java)) },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(R.string.install_check_title))
+    }
     OutlinedButton(
         onClick = { context.startActivity(Intent(context, ChildSetupActivity::class.java)) },
         modifier = Modifier.fillMaxWidth()
