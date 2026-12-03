@@ -253,8 +253,18 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             "lat",
             "lng",
-            "timestamp"
+            "timestamp",
+            "accuracyMeters"
           ])
+
+          && (
+            !("accuracyMeters" in request.resource.data)
+            || (
+              request.resource.data.accuracyMeters is number
+              && request.resource.data.accuracyMeters >= 0
+              && request.resource.data.accuracyMeters <= 10000
+            )
+          )
 
           && request.resource.data.lat is number
 

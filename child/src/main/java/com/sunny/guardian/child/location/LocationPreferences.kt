@@ -51,6 +51,26 @@ object LocationPreferences {
         return GeoPoint(lat, lng)
     }
 
+    data class LastFix(val lat: Double, val lng: Double, val timeMs: Long, val moving: Boolean)
+
+    fun lastFix(context: Context): LastFix? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val lat = prefs.getString("last_fix_lat", null)?.toDoubleOrNull() ?: return null
+        val lng = prefs.getString("last_fix_lng", null)?.toDoubleOrNull() ?: return null
+        val timeMs = prefs.getLong("last_fix_time", 0L)
+        if (timeMs <= 0L) return null
+        return LastFix(lat, lng, timeMs, prefs.getBoolean("last_fix_moving", false))
+    }
+
+    fun saveLastFix(context: Context, lat: Double, lng: Double, timeMs: Long, moving: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("last_fix_lat", lat.toString())
+            .putString("last_fix_lng", lng.toString())
+            .putLong("last_fix_time", timeMs)
+            .putBoolean("last_fix_moving", moving)
+            .apply()
+    }
+
     fun getFamilyId(context: Context): String? {
         val familyId = FamilyPreferences.getFamilyId(context)
 
