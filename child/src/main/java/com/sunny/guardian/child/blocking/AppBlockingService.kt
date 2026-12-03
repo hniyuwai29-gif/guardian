@@ -24,6 +24,9 @@ import com.sunny.guardian.child.locking.MANUAL_LOCK_UNTIL
 import com.sunny.guardian.child.locking.isActiveAt
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.firebase.RuleRepository
+import com.sunny.guardian.core.firebase.ScheduleRepository
+import com.sunny.guardian.core.models.AppSchedule
+import com.sunny.guardian.core.models.SHARED_GAMES
 import com.sunny.guardian.core.models.Rule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +60,9 @@ class AppBlockingService : AccessibilityService() {
     private var policyJob: Job? = null
     private var rule: Rule? = null
     private var usageDate: LocalDate? = null
-    private var usageMillis = 0L
+    private var usage = emptyMap<String, Long>()
+    private var schedules = emptyMap<String, AppSchedule>()
+    private var scheduleJob: Job? = null
     private var phoneLocked = false
     private val dailyUsage by lazy { DailyAppUsage(this) { !isExemptFromPhoneLock(it) } }
     private var foregroundPackage: String? = null
@@ -86,7 +91,9 @@ class AppBlockingService : AccessibilityService() {
         policyJob?.cancel()
         rule = null
         usageDate = null
-        usageMillis = 0
+        scheduleJob?.cancel()
+        schedules = emptyMap()
+        usage = emptyMap()
         phoneLocked = false
         dismissLockScreen()
         familyId = pairedId
@@ -96,6 +103,21 @@ class AppBlockingService : AccessibilityService() {
         }
 
         refreshPolicy()
+        scheduleJob = scope.launch {
+            while (isActive) {
+                try {
+                    PairingRepository().ensureAnonymousSignIn()
+                    ScheduleRepository().updates(pairedId).collect {
+                        schedules = it
+                        refreshPolicy()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    delay(5_000)
+                }
+            }
+        }
         ruleJob = scope.launch {
             while (isActive) {
                 try {
@@ -131,21 +153,21 @@ class AppBlockingService : AccessibilityService() {
         policyJob = scope.launch {
             while (isActive) {
                 val now = ZonedDateTime.now()
-                if ((rule?.dailyLimitMinutes ?: 0) > 0) {
+                if ((rule?.dailyLimitMinutes ?: 0) > 0 || schedules.values.any { it.dailyLimitMinutes > 0 }) {
                     val measuredUsage = withContext(Dispatchers.IO) {
                         try {
                             dailyUsage.millisecondsAt(now)
                         } catch (_: SecurityException) {
-                            0L
+                            emptyMap()
                         }
                     }
                     if (measuredUsage != null) {
-                        usageMillis = measuredUsage
+                        usage = measuredUsage
                         usageDate = now.toLocalDate()
                     }
                 }
 
-                if (phoneLocked != isPhoneLocked(ZonedDateTime.now())) enforceRule()
+                if (schedules.isNotEmpty() || phoneLocked != isPhoneLocked(ZonedDateTime.now())) enforceRule()
                 delay(5_000)
             }
         }
@@ -154,7 +176,7 @@ class AppBlockingService : AccessibilityService() {
     private fun isPhoneLocked(now: ZonedDateTime): Boolean {
         val limit = rule?.dailyLimitMinutes ?: 0
         val reachedLimit = limit > 0 && usageDate == now.toLocalDate() &&
-            usageMillis >= limit * 60_000L
+            usage.values.sum() >= limit * 60_000L
         val manual = preferences.getString(MANUAL_LOCK_FAMILY, null) == familyId &&
             preferences.getLong(MANUAL_LOCK_UNTIL, 0) > now.toInstant().toEpochMilli()
         return familyId != null && (manual || reachedLimit ||
@@ -162,7 +184,8 @@ class AppBlockingService : AccessibilityService() {
     }
 
     private fun enforceRule() {
-        val locked = isPhoneLocked(ZonedDateTime.now())
+        val now = ZonedDateTime.now()
+        val locked = isPhoneLocked(now)
         val justLocked = locked && !phoneLocked
         if (locked != phoneLocked) dismissLockScreen()
         phoneLocked = locked
@@ -171,8 +194,13 @@ class AppBlockingService : AccessibilityService() {
         if (app != null && app !in SYSTEM_PACKAGES) {
             val blockPhone = locked && !isExemptFromPhoneLock(app)
             val blockApp = app != packageName && app in rule?.blockedApps.orEmpty() && !isHomeApp(app)
-            if (blockPhone || blockApp) {
-                showLockScreen(if (blockPhone) R.string.phone_time_up else R.string.app_blocking_locked)
+            val reason = when {
+                blockPhone -> R.string.phone_time_up
+                blockApp -> R.string.app_blocking_locked
+                else -> scheduleReason(app, now)
+            }
+            if (reason != null) {
+                showLockScreen(reason)
                 goHome()
                 return
             }
@@ -183,6 +211,23 @@ class AppBlockingService : AccessibilityService() {
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
             showLockScreen(R.string.phone_time_up)
+        }
+    }
+
+    private fun scheduleReason(app: String, now: ZonedDateTime): Int? {
+        val policy = schedules[app] ?: return null
+        if (app == packageName || isExemptFromPhoneLock(app) || isHomeApp(app)) return null
+        val today = if (usageDate == now.toLocalDate()) usage else emptyMap()
+        val local = now.toLocalDateTime()
+        val games = schedules[SHARED_GAMES]
+        return when {
+            policy.exhausted(today[app] ?: 0L) -> R.string.app_limit_reached
+            policy.outside(local) -> R.string.outside_schedule
+            policy.isGame && games != null && games.outside(local) -> R.string.outside_schedule
+            policy.isGame && games != null && games.exhausted(today.entries.sumOf {
+                if (schedules[it.key]?.isGame == true) it.value else 0L
+            }) -> R.string.game_limit_reached
+            else -> null
         }
     }
 
