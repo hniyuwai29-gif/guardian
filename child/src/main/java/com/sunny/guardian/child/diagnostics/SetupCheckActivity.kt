@@ -23,7 +23,6 @@ import com.sunny.guardian.child.polish.PolishScreen
 private data class Check(val title: String, val pass: Boolean?, val hint: String, val settings: Intent)
 
 class SetupCheckActivity : ComponentActivity() {
-    private var sharing by mutableStateOf(false)
     private var rows by mutableStateOf<List<Check>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,13 +35,11 @@ class SetupCheckActivity : ComponentActivity() {
                     Text("စက်တွင်း ဖြစ်ရပ်မှတ်တမ်း")
                 }
                 if (com.sunny.guardian.child.FamilyPreferences.getFamilyId(this) != null) {
-                    Text("မျှဝေပါက မိဘက ဤဖုန်း၏ နောက်ဆုံး ဆက်သွယ်ချိန်၊ ဘက်ထရီ၊ အက်ပ်ဗားရှင်းနှင့် ခွင့်ပြုချက်များကို မြင်နိုင်သည်။ ဖုန်းပြန်ဖွင့်ပြီးနောက်လည်း ဆက်မျှဝေမည်။")
+                    Text("မိဘထံ စက်အခြေအနေ အလိုအလျောက် မျှဝေနေသည် — နောက်ဆုံး ဆက်သွယ်ချိန်၊ ဘက်ထရီ၊ အက်ပ်ဗားရှင်းနှင့် ခွင့်ပြုချက်များ (၅ မိနစ်ခန့်တစ်ခါ)။")
                     Button(onClick = {
-                        if (sharing) Heartbeat.stop(this) else if (!Heartbeat.enable(this)) {
-                            Toast.makeText(this, "မျှဝေမှု အသိပေးချက်ကို အရင်ခွင့်ပြုပါ။", Toast.LENGTH_LONG).show()
-                        }
-                        sharing = Heartbeat.family(this) != null
-                    }) { Text(if (sharing) "စက်အခြေအနေ မျှဝေမှု ရပ်ရန်" else "မိဘထံ စက်အခြေအနေ မျှဝေရန်") }
+                        Heartbeat.pulse(this)
+                        Toast.makeText(this, "အခြေအနေ ပို့လိုက်ပြီ။", Toast.LENGTH_SHORT).show()
+                    }) { Text("အခြေအနေ အခုပို့ရန်") }
                 }
                 rows.forEach { row ->
                     val status = when (row.pass) {
@@ -62,7 +59,6 @@ class SetupCheckActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        sharing = Heartbeat.family(this) != null
         val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         val bytes = StatFs(filesDir.path).availableBytes
         val minSdk = applicationInfo.minSdkVersion
