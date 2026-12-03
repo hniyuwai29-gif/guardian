@@ -1,0 +1,94 @@
+"""Run with a local Firestore emulator loaded with firestore.rules on port 8792."""
+import base64
+import json
+import time
+import unittest
+import uuid
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+PROJECT = "demo-guardian-status"
+ROOT = f"projects/{PROJECT}/databases/(default)/documents"
+API = "http://127.0.0.1:8792/v1/"
+
+
+def encoded(obj):
+    return base64.urlsafe_b64encode(json.dumps(obj).encode()).decode().rstrip("=")
+
+
+def token(uid):
+    now = int(time.time())
+    claims = dict(sub=uid, user_id=uid, aud=PROJECT, iat=now, exp=now + 3600,
+                  iss=f"https://securetoken.google.com/{PROJECT}",
+                  firebase={"sign_in_provider": "anonymous"})
+    return encoded({"alg": "none", "typ": "JWT"}) + "." + encoded(claims) + "."
+
+
+def fields(data):
+    def value(v):
+        if isinstance(v, dict):
+            return {"mapValue": {"fields": fields(v)}}
+        if isinstance(v, bool):
+            return {"booleanValue": v}
+        if isinstance(v, int):
+            return {"integerValue": str(v)}
+        return {"stringValue": v}
+    return {k: value(v) for k, v in data.items()}
+
+
+class StatusRules(unittest.TestCase):
+    def request(self, uid, method, path, body=None):
+        auth = "owner" if uid == "owner" else token(uid)
+        request = Request(API + path, method=method,
+                          data=json.dumps(body).encode() if body is not None else None,
+                          headers={"Authorization": "Bearer " + auth, "Content-Type": "application/json"})
+        try:
+            with urlopen(request) as response:
+                return response.status
+        except HTTPError as error:
+            return error.code
+
+    def setUp(self):
+        self.family = ROOT + "/families/" + uuid.uuid4().hex
+        self.doc = self.family + "/status/child"
+        self.pair = dict(parentUid="parent", childDeviceId="child")
+        self.assertEqual(200, self.request("owner", "PATCH", self.family, {"fields": fields(self.pair)}))
+        self.data = dict(batteryPercent=50, isCharging=True, appVersionName="1.7.0", appVersionCode=8,
+                         permissions=dict(usageAccess=True, accessibility=True, notifications=True,
+                                          location=True, backgroundLocation=False, batteryExemption=False))
+
+    def write(self, uid="child", name=None, transform=True, **changes):
+        update = {"name": name or self.doc, "fields": fields(dict(self.data, **changes))}
+        write = {"update": update}
+        if transform:
+            write["updateTransforms"] = [{"fieldPath": "lastSeenAt", "setToServerValue": "REQUEST_TIME"}]
+        return self.request(uid, "POST", ROOT + ":commit", {"writes": [write]})
+
+    def test_roles_and_pair(self):
+        self.assertEqual(200, self.write())
+        self.assertEqual(200, self.write(batteryPercent=0))
+        self.assertEqual(200, self.request("parent", "GET", self.doc))
+        for uid in ("child", "outsider"):
+            self.assertEqual(403, self.request(uid, "GET", self.doc))
+        for uid in ("parent", "outsider"):
+            self.assertEqual(403, self.write(uid))
+        for uid in ("parent", "child"):
+            self.assertEqual(403, self.request(uid, "DELETE", self.doc))
+        self.assertEqual(403, self.write(name=self.family + "/status/other"))
+        self.request("owner", "PATCH", self.family, {"fields": fields(dict(self.pair, active=False))})
+        self.assertEqual(403, self.write())
+        self.assertEqual(403, self.request("parent", "GET", self.doc))
+
+    def test_validation(self):
+        self.assertEqual(200, self.write(batteryPercent=100))
+        for invalid in [dict(batteryPercent=-1), dict(batteryPercent=101), dict(extra=True),
+                        dict(permissions=dict(self.data["permissions"], extra=True)), dict(permissions={}),
+                        dict(permissions=dict(self.data["permissions"], location=1)), dict(isCharging=1),
+                        dict(appVersionName="a" * 33), dict(appVersionCode=0)]:
+            with self.subTest(invalid=invalid):
+                self.assertEqual(403, self.write(**invalid))
+        self.assertEqual(403, self.write(transform=False))
+
+
+if __name__ == "__main__":
+    unittest.main()

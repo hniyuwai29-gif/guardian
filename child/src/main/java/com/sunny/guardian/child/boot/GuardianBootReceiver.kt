@@ -25,6 +25,7 @@ class GuardianBootReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         DeviceDiagnostics.record(app, "စက်ပြန်ဖွင့်မှု အကြောင်းကြားချက် ရရှိ — အဓိက ဝန်ဆောင်မှုများ")
         ServiceRestarter.scheduleWatchdog(app)
+        com.sunny.guardian.child.diagnostics.Heartbeat.arm(app)
 
         val pending = goAsync()
         Thread {

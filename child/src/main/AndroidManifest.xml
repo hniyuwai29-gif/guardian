@@ -83,6 +83,7 @@
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
 
+        <receiver android:name=".diagnostics.StopStatusSharing" android:exported="false" />
         <activity android:name=".diagnostics.SetupCheckActivity" android:exported="false" />
         <activity android:name=".diagnostics.DiagnosticsActivity" android:exported="false" />
 

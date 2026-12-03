@@ -237,6 +237,28 @@ service cloud.firestore {
           && request.resource.data.enabled is bool;
       }
 
+      match /status/{docId} {
+        function paired() {
+          let f = familyData(familyId);
+          return docId == "child" && f.get("active", true) == true && f.childDeviceId != "";
+        }
+        function validStatus(d) {
+          let p = d.permissions;
+          return d.keys().hasOnly(["lastSeenAt", "batteryPercent", "isCharging", "appVersionName", "appVersionCode", "permissions"])
+            && d.lastSeenAt == request.time
+            && d.batteryPercent is int && d.batteryPercent >= 0 && d.batteryPercent <= 100
+            && d.isCharging is bool && d.appVersionName is string && d.appVersionName.size() <= 32
+            && d.appVersionCode is int && d.appVersionCode >= 1
+            && p is map && p.keys().hasOnly(["usageAccess", "accessibility", "notifications", "location", "backgroundLocation", "batteryExemption"])
+            && p.usageAccess is bool && p.accessibility is bool && p.notifications is bool
+            && p.location is bool && p.backgroundLocation is bool && p.batteryExemption is bool;
+        }
+
+        allow get: if isParent(familyId) && paired();
+        allow create, update: if isChild(familyId) && paired() && validStatus(request.resource.data);
+        allow delete: if false;
+      }
+
       match /locations/{locationId} {
 
         function activeLocationPair() {

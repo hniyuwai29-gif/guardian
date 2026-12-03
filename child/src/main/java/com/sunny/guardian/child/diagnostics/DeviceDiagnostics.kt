@@ -79,6 +79,7 @@ class DiagnosticsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         DeviceDiagnostics.refresh(this)
+        Heartbeat.arm(this)
         // Step 29: keep the service watchdog armed on every process start.
         com.sunny.guardian.child.boot.ServiceRestarter.scheduleWatchdog(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
