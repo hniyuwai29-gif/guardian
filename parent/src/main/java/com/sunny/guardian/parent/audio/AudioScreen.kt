@@ -124,6 +124,8 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
         ) {
             Text(stringResource(if (running || existingSession != null) R.string.audio_stop else R.string.audio_request))
         }
+        Text("အသံဖမ်း မှတ်တမ်းများ", style = MaterialTheme.typography.titleMedium)
+        Text("သိမ်းထားသော အသံမှတ်တမ်း မရှိပါ")
     }
 }
 

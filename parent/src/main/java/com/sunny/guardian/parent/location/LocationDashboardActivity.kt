@@ -67,34 +67,39 @@ class LocationDashboardActivity : ComponentActivity() {
                         ) {
 
                             Text(
-                                text = "Guardian Location",
+                                text = "တည်နေရာ",
                                 style = MaterialTheme.typography.headlineMedium
                             )
 
                             Text(
-                                text = "Pair the child phone before viewing location."
+                                text = "တည်နေရာကြည့်ရန် ကလေးဖုန်းကို ချိတ်ဆက်ပါ။"
                             )
                         }
                     }
 
                 } else {
 
-                    var page by rememberSaveable { mutableStateOf(LocationPage.Overview) }
-                    val back = { page = LocationPage.Overview }
-                    BackHandler(page != LocationPage.Overview, onBack = back)
-                    Surface(Modifier.fillMaxSize().systemBarsPadding()) {
-                        when (page) {
-                            LocationPage.Overview -> LocationDashboardScreen(
-                                familyId,
-                                onGeofencing = { page = LocationPage.Geofencing },
-                                onRouteHistory = { page = LocationPage.RouteHistory }
-                            )
-                            LocationPage.Geofencing -> GeofencingScreen(familyId, back)
-                            LocationPage.RouteHistory -> RouteHistoryScreen(familyId, back)
-                        }
-                    }
+                    LocationHome(familyId)
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun LocationHome(familyId: String) {
+    var page by rememberSaveable { mutableStateOf(LocationPage.Overview) }
+    val back = { page = LocationPage.Overview }
+    BackHandler(page != LocationPage.Overview, onBack = back)
+    Surface(Modifier.fillMaxSize()) {
+        when (page) {
+            LocationPage.Overview -> LocationDashboardScreen(
+                familyId,
+                onGeofencing = { page = LocationPage.Geofencing },
+                onRouteHistory = { page = LocationPage.RouteHistory }
+            )
+            LocationPage.Geofencing -> GeofencingScreen(familyId, back)
+            LocationPage.RouteHistory -> RouteHistoryScreen(familyId, back)
         }
     }
 }
@@ -233,12 +238,12 @@ private fun LocationDashboardScreen(
             item {
 
                 Text(
-                    text = "Guardian Parent",
+                    text = "မိသားစု တည်နေရာ",
                     style = MaterialTheme.typography.headlineMedium
                 )
 
                 Text(
-                    text = "Child Location",
+                    text = "ကလေးဖုန်း တည်နေရာ",
                     style = MaterialTheme.typography.titleLarge
                 )
 
@@ -253,7 +258,7 @@ private fun LocationDashboardScreen(
                     onClick = { refresh() },
                     enabled = !loading
                 ) {
-                    Text("Refresh Location")
+                    Text("တည်နေရာ ပြန်လည်ရယူရန်")
                 }
             }
 
@@ -273,7 +278,7 @@ private fun LocationDashboardScreen(
                 } else if (latestLocation == null) {
 
                     Text(
-                        text = "No location has been uploaded yet."
+                        text = "တည်နေရာ မှတ်တမ်း မရရှိသေးပါ"
                     )
 
                 } else {
@@ -287,7 +292,7 @@ private fun LocationDashboardScreen(
                         ) {
 
                             Text(
-                                text = "Latest reported location",
+                                text = "နောက်ဆုံးရရှိသော တည်နေရာ",
                                 style = MaterialTheme.typography.titleLarge
                             )
 
@@ -296,15 +301,15 @@ private fun LocationDashboardScreen(
                             )
 
                             Text(
-                                text = "Latitude: ${latestLocation!!.lat}"
+                                text = "လတ္တီကျု · ${latestLocation!!.lat}"
                             )
 
                             Text(
-                                text = "Longitude: ${latestLocation!!.lng}"
+                                text = "လောင်ဂျီကျု · ${latestLocation!!.lng}"
                             )
 
                             Text(
-                                text = "Reported: ${
+                                text = "ပို့ခဲ့သည့်အချိန် · ${
                                     formatTimestamp(
                                         latestLocation!!.timestamp?.toDate()
                                     )
@@ -316,7 +321,7 @@ private fun LocationDashboardScreen(
                             )
 
                             Text(
-                                text = "This is the latest uploaded location, not necessarily the phone's current position.",
+                                text = "ဖုန်းက နောက်ဆုံး မျှဝေခဲ့သည့် တည်နေရာ ဖြစ်သည်။",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -335,7 +340,7 @@ private fun LocationDashboardScreen(
                     ) {
 
                         Text(
-                            text = "Home Safe Zone",
+                            text = "အိမ် လုံခြုံရေးနယ်မြေ",
                             style = MaterialTheme.typography.titleLarge
                         )
 
@@ -346,21 +351,21 @@ private fun LocationDashboardScreen(
                         if (safeZone == null) {
 
                             Text(
-                                text = "No home Safe Zone configured."
+                                text = "အိမ် လုံခြုံရေးနယ်မြေ မသတ်မှတ်ရသေးပါ"
                             )
 
                         } else {
 
                             Text(
-                                text = "Radius: ${safeZone!!.radiusMeters.toInt()} meters"
+                                text = "အချင်းဝက် · ${safeZone!!.radiusMeters.toInt()} မီတာ"
                             )
 
                             Text(
-                                text = "Home latitude: ${safeZone!!.latitude}"
+                                text = "အိမ် လတ္တီကျု · ${safeZone!!.latitude}"
                             )
 
                             Text(
-                                text = "Home longitude: ${safeZone!!.longitude}"
+                                text = "အိမ် လောင်ဂျီကျု · ${safeZone!!.longitude}"
                             )
 
                             Spacer(
@@ -372,7 +377,7 @@ private fun LocationDashboardScreen(
                                 latestLocation == null -> {
 
                                     Text(
-                                        text = "Waiting for the child's first location."
+                                        text = "ကလေးဖုန်း၏ ပထမဆုံး တည်နေရာကို စောင့်နေသည်"
                                     )
                                 }
 
@@ -386,7 +391,7 @@ private fun LocationDashboardScreen(
                                 isInsideSafeZone -> {
 
                                     Text(
-                                        text = "Inside Safe Zone",
+                                        text = "လုံခြုံရေးနယ်မြေ အတွင်း",
                                         color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.titleMedium
                                     )
@@ -395,7 +400,7 @@ private fun LocationDashboardScreen(
                                 else -> {
 
                                     Text(
-                                        text = "Outside Safe Zone",
+                                        text = "လုံခြုံရေးနယ်မြေ အပြင်",
                                         color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.titleMedium
                                     )
@@ -405,14 +410,14 @@ private fun LocationDashboardScreen(
                             distanceFromHome?.let {
 
                                 Text(
-                                    text = "Distance from home: ${
+                                    text = "အိမ်မှ အကွာအဝေး · ${
                                         it.toInt()
-                                    } meters"
+                                    } မီတာ"
                                 )
                             }
 
                             Text(
-                                text = "Status is calculated using the latest uploaded location and may be outdated.",
+                                text = "နောက်ဆုံး မျှဝေထားသည့် တည်နေရာအရ ဖော်ပြထားသည်။",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -423,7 +428,7 @@ private fun LocationDashboardScreen(
             item {
 
                 Text(
-                    text = "Recent Location History",
+                    text = "မကြာသေးမီက တည်နေရာများ",
                     style = MaterialTheme.typography.titleLarge
                 )
             }
@@ -461,12 +466,12 @@ private fun LocationDashboardScreen(
                     ) {
 
                         Text(
-                            text = "Location ${index + 1}",
+                            text = "တည်နေရာ ${index + 1}",
                             style = MaterialTheme.typography.titleMedium
                         )
 
-                        Text("Latitude: ${point.lat}")
-                        Text("Longitude: ${point.lng}")
+                        Text("လတ္တီကျု · ${point.lat}")
+                        Text("လောင်ဂျီကျု · ${point.lng}")
 
                         Text(
                             text = formatTimestamp(
@@ -477,7 +482,7 @@ private fun LocationDashboardScreen(
                         distanceFromPrevious?.let {
 
                             Text(
-                                text = "Distance from previous report: ${it.toInt()} meters"
+                                text = "ယခင် တည်နေရာမှ အကွာအဝေး · ${it.toInt()} မီတာ"
                             )
                         }
                     }
@@ -490,7 +495,7 @@ private fun LocationDashboardScreen(
 private fun formatTimestamp(date: Date?): String {
 
     if (date == null) {
-        return "Time unavailable"
+        return "အချိန် မရရှိပါ"
     }
 
     return SimpleDateFormat(

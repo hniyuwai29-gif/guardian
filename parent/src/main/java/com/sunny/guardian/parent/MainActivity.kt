@@ -11,7 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.material3.*
@@ -32,22 +36,7 @@ import com.google.firebase.firestore.Source
 import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.models.UsageReport
-import com.sunny.guardian.parent.audio.AudioScreen
-import com.sunny.guardian.parent.camera.CameraScreen
-import com.sunny.guardian.parent.screen.ScreenView
-import com.sunny.guardian.parent.social.SocialAlertsScreen
-import com.sunny.guardian.parent.sos.SosBanner
-import com.sunny.guardian.parent.sos.SosHistory
-import com.sunny.guardian.parent.sos.rememberSosAlerts
-import com.sunny.guardian.parent.alerts.AlertsScreen
-import com.sunny.guardian.parent.notifications.NotificationsScreen
-import com.sunny.guardian.parent.blocking.BlockedAppsActivity
-import com.sunny.guardian.parent.webfilter.WebFilterScreen
-import com.sunny.guardian.parent.communications.CommunicationsScreen
-import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.imagealerts.ImageAlertMessagingService
-import com.sunny.guardian.parent.imagealerts.ImageAlertsScreen
-import com.sunny.guardian.parent.location.LocationDashboardActivity
 import com.sunny.guardian.parent.usage.UsageDashboardConfig
 import com.sunny.guardian.parent.usage.UsageReportRepository
 
@@ -72,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
         handleImageAlertIntent(intent)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = guardianColors) {
 
                 val familyId = currentFamilyId
 
@@ -86,96 +75,8 @@ class MainActivity : ComponentActivity() {
 
                 } else {
 
-                    var selectedTab by rememberSaveable(familyId) { mutableIntStateOf(0) }
-                    LaunchedEffect(openImageAlerts) {
-                        if (openImageAlerts > 0) {
-                            selectedTab = 11
-                            openImageAlerts = 0
-                        }
-                    }
-                    val sosAlerts = rememberSosAlerts(familyId)
-                    Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                        if (selectedTab != 7) {
-                            SosBanner(sosAlerts, onOpenHistory = { selectedTab = 7 })
-                        }
-                        PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-                            Tab(
-                                selected = selectedTab == 0,
-                                onClick = { selectedTab = 0 },
-                                text = { Text(stringResource(R.string.gallery_usage_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 1,
-                                onClick = { selectedTab = 1 },
-                                text = { Text(stringResource(R.string.gallery_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 2,
-                                onClick = { selectedTab = 2 },
-                                text = { Text(stringResource(R.string.audio_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 3,
-                                onClick = { selectedTab = 3 },
-                                text = { Text(stringResource(R.string.camera_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 4,
-                                onClick = { selectedTab = 4 },
-                                text = { Text(stringResource(R.string.screen_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 5,
-                                onClick = { selectedTab = 5 },
-                                text = { Text(stringResource(R.string.notifications_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 6,
-                                onClick = { selectedTab = 6 },
-                                text = { Text(stringResource(R.string.alerts_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 7,
-                                onClick = { selectedTab = 7 },
-                                text = { Text(stringResource(R.string.sos_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 8,
-                                onClick = { selectedTab = 8 },
-                                text = { Text(stringResource(R.string.web_filter_title)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 9,
-                                onClick = { selectedTab = 9 },
-                                text = { Text(stringResource(R.string.communications_tab)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 10,
-                                onClick = { selectedTab = 10 },
-                                text = { Text(stringResource(R.string.social_alerts_title)) }
-                            )
-                            Tab(
-                                selected = selectedTab == 11,
-                                onClick = { selectedTab = 11 },
-                                text = { Text(stringResource(R.string.image_alerts_title)) }
-                            )
-                        }
-                        key(familyId) {
-                            when (selectedTab) {
-                                1 -> GalleryScreen(familyId)
-                                2 -> AudioScreen(familyId, lifecycle)
-                                3 -> CameraScreen(familyId)
-                                4 -> ScreenView(familyId)
-                                5 -> NotificationsScreen(familyId)
-                                6 -> AlertsScreen(familyId)
-                                7 -> SosHistory(sosAlerts)
-                                8 -> WebFilterScreen(familyId)
-                                9 -> CommunicationsScreen(familyId)
-                                10 -> SocialAlertsScreen(familyId)
-                                11 -> ImageAlertsScreen(familyId)
-                                else -> UsageDashboardScreen(familyId, onShowPairingQr = ::openPairing)
-                            }
-                        }
+                    key(familyId) {
+                        ParentHome(familyId, lifecycle, openImageAlerts, { openImageAlerts = 0 }, ::openPairing)
                     }
                 }
             }
@@ -230,14 +131,14 @@ private fun PairingRequiredScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "No family has been configured yet.",
+            text = "မိသားစု ချိတ်ဆက်ရန် လိုအပ်ပါသည်",
             style = MaterialTheme.typography.bodyLarge
         )
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Button(onClick = onPair) {
-            Text("Create Family QR Code")
+            Text("မိသားစု QR ကုဒ် ဖန်တီးရန်")
         }
     }
 }
@@ -245,10 +146,8 @@ private fun PairingRequiredScreen(
 @Composable
 fun UsageDashboardScreen(
     familyId: String,
-    onShowPairingQr: () -> Unit
+    dashboard: @Composable (Int?, Boolean) -> Unit
 ) {
-
-    val context = LocalContext.current
 
     val repository = remember {
         UsageReportRepository()
@@ -324,68 +223,14 @@ fun UsageDashboardScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        ChildStatusCard(familyId)
-        UpdateCard(familyId)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-
-                Text(
-                    text = "Guardian Parent",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "Child usage dashboard",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Button(
-                onClick = onShowPairingQr
-            ) {
-                Text("Pairing QR")
-            }
-
-            Button(
-                onClick = {
-                    context.startActivity(
-                        Intent(
-                            context,
-                            LocationDashboardActivity::class.java
-                        )
-                    )
-                }
-            ) {
-                Text("Child Location")
-            }
-        }
-
-        Button(
-            onClick = {
-                context.startActivity(Intent(context, BlockedAppsActivity::class.java))
-            }
-        ) {
-            Text("ပိတ်ဆို့မည့် အက်ပ်များ")
-        }
-
-        LockNowButton(familyId)
-
+        dashboard(totalMinutes.takeIf { reports.isNotEmpty() }, isLoading)
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Today's usage · $today",
+            text = "ယနေ့ အသုံးပြုချိန် · $today",
             style = MaterialTheme.typography.titleMedium
         )
 
@@ -404,20 +249,20 @@ fun UsageDashboardScreen(
             ) {
 
                 Text(
-                    text = "Total screen usage",
+                    text = "မျက်နှာပြင် အသုံးပြုချိန်",
                     style = MaterialTheme.typography.titleMedium
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = formatUsage(totalMinutes),
+                    text = if (reports.isEmpty()) "—" else formatUsage(totalMinutes),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
-                    text = "${reports.size} applications reported"
+                    text = "${reports.size} ခု၏ အသုံးပြုမှတ်တမ်း"
                 )
             }
         }
@@ -437,7 +282,7 @@ fun UsageDashboardScreen(
                 },
                 enabled = !isLoading
             ) {
-                Text("Refresh")
+                Text("ပြန်လည်ရယူရန်")
             }
         }
 
@@ -487,7 +332,7 @@ fun UsageDashboardScreen(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("No usage reports available for today.")
+                    Text("ယနေ့ အသုံးပြုမှတ်တမ်း မရှိသေးပါ")
                 }
             }
 
@@ -496,7 +341,7 @@ fun UsageDashboardScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     UsageBarChart(reports)
                     Text(
-                        text = "Top 5 Applications",
+                        text = "အများဆုံး အသုံးပြုသော အက်ပ် ၅ ခု",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -504,7 +349,7 @@ fun UsageDashboardScreen(
                         TopAppItem(rank = index + 1, report = report)
                     }
                     Text(
-                        text = lastUpdated?.let { "Last updated: $it" } ?: "Not updated yet",
+                        text = lastUpdated?.let { "နောက်ဆုံး ရယူချိန် $it" } ?: "မရယူရသေးပါ",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -537,7 +382,7 @@ fun UsageBarChart(
         ) {
 
             Text(
-                text = "Today's App Usage",
+                text = "ယနေ့ အက်ပ်အသုံးပြုချိန်",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -602,7 +447,7 @@ fun UsageBarChart(
             }
 
             Text(
-                text = "Usage in minutes · Top 8 applications",
+                text = "အသုံးပြုချိန် (မိနစ်) · ထိပ်ဆုံး အက်ပ် ၈ ခု",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -664,9 +509,9 @@ fun formatUsage(minutes: Int): String {
     val remainingMinutes = minutes % 60
 
     return if (hours > 0) {
-        "${hours}h ${remainingMinutes}m"
+        "${hours} နာရီ ${remainingMinutes} မိနစ်"
     } else {
-        "${remainingMinutes}m"
+        "${remainingMinutes} မိနစ်"
     }
 }
 
@@ -681,12 +526,13 @@ fun shortAppName(packageName: String): String {
 }
 
 @Composable
-private fun LockNowButton(familyId: String) {
+internal fun LockNowButton(familyId: String, unlock: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sending by remember(familyId) { mutableStateOf(false) }
     var commandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
-    var result by remember(familyId, commandId) { mutableStateOf(R.string.lock_now_pending) }
+    val pending = if (unlock) R.string.unlock_now_pending else R.string.lock_now_pending
+    var result by remember(familyId, commandId) { mutableStateOf(pending) }
 
     DisposableEffect(familyId, commandId) {
         val listener = commandId?.let { id ->
@@ -695,17 +541,15 @@ private fun LockNowButton(familyId: String) {
                 .addSnapshotListener { snapshot, error ->
                     result = when {
                         error != null -> R.string.lock_now_status_failed
-                        snapshot?.exists() == true -> R.string.lock_now_done
-                        else -> R.string.lock_now_pending
+                        snapshot?.exists() == true -> if (unlock) R.string.unlock_now_done else R.string.lock_now_done
+                        else -> pending
                     }
                 }
         }
         onDispose { listener?.remove() }
     }
 
-    Button(
-        enabled = !sending,
-        onClick = {
+    Row(Modifier.fillMaxWidth().clickable(enabled = !sending) {
             sending = true
             scope.launch {
                 try {
@@ -717,7 +561,7 @@ private fun LockNowButton(familyId: String) {
                     }
                     val command = family.collection("commands").document()
                     command.set(mapOf(
-                        "type" to "lock_now",
+                        "type" to if (unlock) "unlock_now" else "lock_now",
                         "createdAt" to FieldValue.serverTimestamp(),
                         "status" to "pending",
                         "createdBy" to parentUid
@@ -726,14 +570,16 @@ private fun LockNowButton(familyId: String) {
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (_: Exception) {
-                    Toast.makeText(context, R.string.lock_now_failed, Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, if (unlock) R.string.unlock_now_failed else R.string.lock_now_failed, Toast.LENGTH_LONG).show()
                 } finally {
                     sending = false
                 }
             }
-        }
-    ) {
-        Text(stringResource(R.string.lock_now))
+        }.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(if (unlock) Icons.Default.LockOpen else Icons.Default.Lock, null, tint = guardianColors.primary)
+        Text(stringResource(if (unlock) R.string.unlock_now else R.string.lock_now), Modifier.weight(1f))
+        Icon(Icons.Default.ChevronRight, null)
     }
     if (commandId != null) {
         Text(stringResource(result))

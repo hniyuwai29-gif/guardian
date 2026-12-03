@@ -28,6 +28,8 @@ def fields(data):
     def value(v):
         if isinstance(v, dict):
             return {"mapValue": {"fields": fields(v)}}
+        if isinstance(v, list):
+            return {"arrayValue": {"values": [value(item) for item in v]}}
         if isinstance(v, bool):
             return {"booleanValue": v}
         if isinstance(v, int):
@@ -78,6 +80,59 @@ class StatusRules(unittest.TestCase):
         self.request("owner", "PATCH", self.family, {"fields": fields(dict(self.pair, active=False))})
         self.assertEqual(403, self.write())
         self.assertEqual(403, self.request("parent", "GET", self.doc))
+
+    def test_device_requests(self):
+        path = self.family + "/requests/r"
+        data = dict(type="extra_time", status="pending", minutes=15, childDeviceId="child")
+
+        def create(uid, **changes):
+            write = {"update": {"name": path, "fields": fields(dict(data, **changes))},
+                     "updateTransforms": [{"fieldPath": "createdAt", "setToServerValue": "REQUEST_TIME"}]}
+            return self.request(uid, "POST", ROOT + ":commit", {"writes": [write]})
+
+        def decide(uid, **updates):
+            mask = "&".join("updateMask.fieldPaths=" + key for key in updates)
+            return self.request(uid, "PATCH", path + "?" + mask, {"fields": fields(updates)})
+
+        for actor in ("parent", "outsider"):
+            self.assertEqual(403, create(actor))
+        for change in [dict(minutes=30), dict(status="approved"), dict(childDeviceId="other"), dict(extra=True)]:
+            self.assertEqual(403, create("child", **change))
+        self.assertEqual(200, create("child"))
+        self.assertEqual(200, self.request("child", "GET", path))
+        self.assertEqual(403, self.request("outsider", "GET", path))
+        self.assertEqual(403, decide("child", status="approved", approvedMinutes=15))
+        self.assertEqual(403, decide("parent", status="approved", approvedMinutes=120))
+        self.assertEqual(200, decide("parent", status="approved", approvedMinutes=15))
+        self.assertEqual(403, decide("parent", status="denied"))
+        path = self.family + "/requests/a"
+        data.pop("minutes")
+        data.update(type="app_unlock", packageName="com.example.app")
+        self.assertEqual(200, create("child"))
+        self.assertEqual(403, decide("parent", status="approved", packageName="com.other.app"))
+        self.assertEqual(200, decide("parent", status="denied"))
+
+    def test_filter_settings(self):
+        for name, data, key in [
+            ("callFilter", dict(mode="blacklist", numbers=["+95"]), "numbers"),
+            ("smsKeywords", dict(keywords=["word"]), "keywords"),
+            ("webFilter", dict(enabled=False, mode="whitelist", blockedDomains=[], allowedDomains=["example.com"]), "allowedDomains")
+        ]:
+            path = self.family + "/settings/" + name
+            def put(actor, **changes):
+                return self.request(actor, "PATCH", path, {"fields": fields(dict(data, **changes))})
+            self.assertEqual(200, put("parent"), name)
+            self.assertEqual(200, self.request("child", "GET", path))
+            self.assertEqual(403, put("child"))
+            self.assertEqual(403, put("outsider"))
+            self.assertEqual(403, put("parent", extra=True))
+            self.assertEqual(403, put("parent", **{key: ["a"] * 101}))
+            self.assertEqual(403, put("parent", **{key: ["valid", 42]}))
+            if name == "webFilter":
+                self.assertEqual(403, put("parent", allowedDomains=["https://bad/path"]))
+                self.assertEqual(403, put("parent", allowedDomains=["a.com,b.com"]))
+            if "mode" in data:
+                self.assertEqual(403, put("parent", mode="invalid"))
 
     def test_validation(self):
         self.assertEqual(200, self.write(batteryPercent=100))

@@ -177,7 +177,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        UsageGuideScreen(
+                        var guide by androidx.compose.runtime.saveable.rememberSaveable(familyId) { mutableStateOf(false) }
+                        androidx.activity.compose.BackHandler(guide) { guide = false }
+                        if (!guide) KidsHome(familyId) { guide = true } else UsageGuideScreen(
                             familyId = familyId,
                             usageAccessGranted = usageAccessGranted,
 
@@ -224,7 +226,7 @@ class MainActivity : ComponentActivity() {
                 ScanOptions.QR_CODE
             )
             .setPrompt(
-                "Scan the QR code on the parent phone"
+                "မိဘဖုန်းရှိ QR ကုဒ်ကို ဖတ်ပါ"
             )
             .setBeepEnabled(false)
             .setOrientationLocked(false)
@@ -310,7 +312,7 @@ class MainActivity : ComponentActivity() {
 
                 Toast.makeText(
                     this@MainActivity,
-                    "Successfully joined Guardian family",
+                    "မိသားစုနှင့် ချိတ်ဆက်ပြီးပါပြီ",
                     Toast.LENGTH_LONG
                 ).show()
 
@@ -396,7 +398,7 @@ class MainActivity : ComponentActivity() {
 
         Toast.makeText(
             this,
-            "Usage tracking started",
+            "အသုံးပြုချိန် မှတ်တမ်းတင်နေသည်",
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -411,7 +413,7 @@ class MainActivity : ComponentActivity() {
 
         Toast.makeText(
             this,
-            "Usage tracking stopped",
+            "အသုံးပြုချိန် မှတ်တမ်းတင်မှု ရပ်ထားသည်",
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -447,7 +449,7 @@ fun ChildPairingScreen(
         ) {
 
             Text(
-                text = "Guardian Child",
+                text = "ကလေးဖုန်း",
                 style = MaterialTheme.typography.headlineMedium
             )
 
@@ -464,14 +466,14 @@ fun ChildPairingScreen(
                 ) {
 
                     Text(
-                        text = "Family Pairing",
+                        text = "မိသားစုနှင့် ချိတ်ဆက်ရန်",
                         style = MaterialTheme.typography.titleLarge
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "Scan the QR code on the parent phone",
+                        text = "မိဘဖုန်းရှိ QR ကုဒ်ကို ဖတ်ပါ",
                         style = MaterialTheme.typography.titleMedium
                     )
 
@@ -479,13 +481,9 @@ fun ChildPairingScreen(
 
                     Text(
                         text = """
-                            Ask the parent to open Guardian Parent
-                            and display their family QR code.
-
-                            Point this phone's camera at that QR code.
-
-                            You will be able to review and confirm
-                            the family before joining.
+                            မိဘဖုန်းမှ မိသားစု QR ကုဒ်ကို ဖွင့်ခိုင်းပါ။
+                            ဤဖုန်း၏ ကင်မရာဖြင့် ကုဒ်ဖတ်ပြီး မိသားစုအချက်အလက်ကို
+                            စစ်ဆေးကာ ချိတ်ဆက်နိုင်ပါသည်။
                         """.trimIndent(),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -501,7 +499,7 @@ fun ChildPairingScreen(
                     enabled = !pairingInProgress,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Scan Parent QR Code")
+                    Text("မိဘ၏ QR ကုဒ် ဖတ်ရန်")
                 }
 
             } else {
@@ -515,21 +513,21 @@ fun ChildPairingScreen(
                     ) {
 
                         Text(
-                            text = "Family invitation detected",
+                            text = "မိသားစု ဖိတ်ကြားချက် ရရှိသည်",
                             style = MaterialTheme.typography.titleMedium
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Family ID: ${pendingFamilyId.take(12)}...",
+                            text = "မိသားစု အမှတ် · ${pendingFamilyId.take(12)}...",
                             style = MaterialTheme.typography.bodySmall
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = "Confirm that you want to join this Guardian family.",
+                            text = "ဤမိသားစုနှင့် ချိတ်ဆက်ရန် အတည်ပြုပါ။",
                             style = MaterialTheme.typography.bodyMedium
                         )
 
@@ -544,7 +542,7 @@ fun ChildPairingScreen(
                             if (pairingInProgress) {
                                 CircularProgressIndicator()
                             } else {
-                                Text("Confirm and Join Family")
+                                Text("အတည်ပြုပြီး ချိတ်ဆက်ရန်")
                             }
                         }
 
@@ -553,7 +551,7 @@ fun ChildPairingScreen(
                             enabled = !pairingInProgress,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Cancel")
+                            Text("ပယ်ဖျက်ရန်")
                         }
                     }
                 }
@@ -625,12 +623,12 @@ private fun UsageGuideScreen(
         ) {
 
             Text(
-                text = "Guardian Child",
+                text = "ကလေးဖုန်း",
                 style = MaterialTheme.typography.headlineMedium
             )
 
             Spacer(modifier = Modifier.height(12.dp))
-            SosButton(familyId)
+            Text("အသုံးပြုမှု ဆက်တင်များ")
 
             ChildHelpLinks()
 
@@ -651,7 +649,7 @@ private fun UsageGuideScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Usage Access Setup",
+                text = "အသုံးပြုချိန် ဆက်တင်များ",
                 style = MaterialTheme.typography.titleLarge
             )
 
@@ -666,7 +664,7 @@ private fun UsageGuideScreen(
                 ) {
 
                     Text(
-                        text = "Why is this permission needed?",
+                        text = "ဤခွင့်ပြုချက်ကို ဘာအတွက် အသုံးပြုသလဲ",
                         style = MaterialTheme.typography.titleMedium
                     )
 
@@ -674,25 +672,11 @@ private fun UsageGuideScreen(
 
                     Text(
                         text = """
-                            Guardian uses Android Usage Access to collect
-                            today's per-app foreground usage statistics.
-
-                            Collected information includes:
-
-                            • Application package name
-                            • Date
-                            • Total foreground usage in minutes
-
-                            Daily usage summaries are uploaded to the
-                            configured Guardian Firebase family every
-                            15 minutes, subject to Android scheduling
-                            and network availability.
-
-                            A persistent notification remains visible
-                            while usage tracking is active.
-
-                            This permission does not grant access to
-                            messages, passwords, photos, or keystrokes.
+                            ယနေ့ ဖွင့်သုံးခဲ့သော အက်ပ်အမည်၊ ရက်စွဲနှင့် အသုံးပြုချိန်ကို
+                            မိနစ်ဖြင့် မှတ်တမ်းတင်သည်။ ကွန်ရက်နှင့် ဖုန်းအခြေအနေအရ
+                            မိသားစုထံ ၁၅ မိနစ်ခန့်တိုင်း ပို့သည်။ မှတ်တမ်းတင်နေစဉ်
+                            အသိပေးချက် ပေါ်နေမည်။ ဤခွင့်ပြုချက်ဖြင့် စာတို၊ စကားဝှက်၊
+                            ဓာတ်ပုံနှင့် ရိုက်သွင်းသည့် စာလုံးများကို ဖတ်၍ မရပါ။
                         """.trimIndent(),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -703,9 +687,9 @@ private fun UsageGuideScreen(
 
             Text(
                 text = if (usageAccessGranted) {
-                    "Usage Access: Granted"
+                    "အသုံးပြုချိန် · ခွင့်ပြုထားသည်"
                 } else {
-                    "Usage Access: Not granted"
+                    "အသုံးပြုချိန် · ခွင့်မပြုရသေးပါ"
                 }
             )
 
@@ -715,7 +699,7 @@ private fun UsageGuideScreen(
                 onClick = onOpenUsageSettings,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open Usage Access Settings")
+                Text("အသုံးပြုချိန် ခွင့်ပြုချက်များ ဖွင့်ရန်")
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -732,7 +716,7 @@ private fun UsageGuideScreen(
                 )
 
                 Text(
-                    text = "I understand and agree to the collection and sharing of these usage summaries."
+                    text = "ဤအသုံးပြုချိန် မှတ်တမ်းများ စုဆောင်းမျှဝေမှုကို နားလည်ပြီး သဘောတူပါသည်။"
                 )
             }
 
@@ -764,7 +748,7 @@ private fun UsageGuideScreen(
 
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Start Usage Tracking")
+                Text("အသုံးပြုချိန် မှတ်တမ်းတင်ရန်")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -773,7 +757,7 @@ private fun UsageGuideScreen(
                 onClick = onStopTracking,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Stop Usage Tracking")
+                Text("မှတ်တမ်းတင်မှု ရပ်ရန်")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -789,7 +773,7 @@ private fun UsageGuideScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Location Sharing Settings")
+                Text("တည်နေရာ မျှဝေမှု ဆက်တင်များ")
             }
         }
     }

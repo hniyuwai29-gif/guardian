@@ -44,32 +44,42 @@ internal fun WebFilterScreen(familyId: String) {
     var attempt by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableIntStateOf(0) }
+    var mode by remember { mutableStateOf("off") }
+    var allowed by remember { mutableStateOf(emptySet<String>()) }
     val document = remember(familyId) { WebFilterSettings.document(familyId) }
 
     DisposableEffect(document, attempt) {
         loadFailed = false
         val listener = document.addSnapshotListener { snapshot, failure ->
             loadFailed = failure != null
+            mode = snapshot?.getString("mode") ?: if (snapshot?.getBoolean("enabled") == true) "blacklist" else "off"
+            allowed = (snapshot?.get("allowedDomains") as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
             settings = snapshot?.let { WebFilterSettings.from(it) }
         }
         onDispose { listener.remove() }
     }
 
-    fun save(add: String? = null, remove: String? = null, enabled: Boolean? = null) {
+    fun save(add: String? = null, remove: String? = null, selectedMode: String? = null) {
         saving = true
         error = 0
+        val editAllowlist = mode == "whitelist"
         scope.launch {
             try {
                 val saved = FirebaseServices.firestore.runTransaction { transaction ->
-                    val current = WebFilterSettings.from(transaction.get(document))
-                    if (add != null && add in current.blockedDomains) return@runTransaction false
+                    val snapshot = transaction.get(document)
+                    val current = WebFilterSettings.from(snapshot)
+                    val previous = snapshot.getString("mode") ?: if (current.enabled) "blacklist" else "off"
+                    val next = selectedMode ?: previous
+                    val allow = (snapshot.get("allowedDomains") as? List<*>)?.filterIsInstance<String>().orEmpty().toMutableSet()
+                    val blocked = current.blockedDomains.toMutableSet()
+                    val domains = if (editAllowlist) allow else blocked
+                    if (add != null && add in domains) return@runTransaction false
 
-                    val domains = current.blockedDomains.toMutableSet()
                     add?.let(domains::add)
                     remove?.let(domains::remove)
                     transaction.set(document, mapOf(
-                        "blockedDomains" to domains.sorted(),
-                        "enabled" to (enabled ?: current.enabled)
+                        "blockedDomains" to blocked.sorted(), "allowedDomains" to allow.sorted(), "mode" to next,
+                        "enabled" to (next == "blacklist")
                     ))
                     true
                 }.await()
@@ -86,6 +96,7 @@ internal fun WebFilterScreen(familyId: String) {
     }
 
     val current = settings
+    val domains = if (mode == "whitelist") allowed else current?.blockedDomains.orEmpty()
     LazyColumn(
         modifier = Modifier.fillMaxWidth().imePadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -105,16 +116,10 @@ internal fun WebFilterScreen(familyId: String) {
             }
         } else {
             item {
-                val title = stringResource(R.string.web_filter_title)
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(stringResource(if (current.enabled) R.string.web_filter_on else R.string.web_filter_off))
-                    Switch(
-                        checked = current.enabled,
-                        onCheckedChange = { save(enabled = it) },
-                        enabled = !saving,
-                        modifier = Modifier.semantics { contentDescription = title }
-                    )
+                for ((value, label) in listOf("off" to "ကန့်သတ်မထားပါ", "blacklist" to "ပိတ်မည့်စာရင်း", "whitelist" to "ခွင့်ပြုမည့်စာရင်း")) {
+                    androidx.compose.material3.FilterChip(mode == value, { save(selectedMode = value) }, { Text(label) }, enabled = !saving)
                 }
+                if (mode == "whitelist") Text("ခွင့်ပြုစာရင်းကို နောက်အပ်ဒိတ်တွင် ကလေးဖုန်းက အသုံးပြုမည်။")
                 OutlinedTextField(
                     value = input,
                     onValueChange = {
@@ -132,15 +137,15 @@ internal fun WebFilterScreen(familyId: String) {
                     val domain = WebFilterSettings.normalizeDomain(input)
                     when {
                         domain == null -> error = R.string.web_filter_invalid
-                        domain in current.blockedDomains -> error = R.string.web_filter_duplicate
+                        domain in domains -> error = R.string.web_filter_duplicate
                         else -> save(add = domain)
                     }
                 }) { Text(stringResource(R.string.web_filter_add)) }
                 if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
                 if (saving) Text(stringResource(R.string.web_filter_saving))
-                if (current.blockedDomains.isEmpty()) Text(stringResource(R.string.web_filter_empty))
+                if (domains.isEmpty()) Text(stringResource(R.string.web_filter_empty))
             }
-            items(current.blockedDomains.sorted(), key = { it }) { domain ->
+            items(domains.sorted(), key = { it }) { domain ->
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(domain, Modifier.weight(1f))
                     TextButton(enabled = !saving, onClick = { save(remove = domain) }) {
@@ -148,6 +153,8 @@ internal fun WebFilterScreen(familyId: String) {
                     }
                 }
             }
+            item { Text("ဝဘ် အသုံးပြုမှတ်တမ်း", style = MaterialTheme.typography.titleMedium)
+                Text("ပိတ်ဆို့မှု မှတ်တမ်းများ မရရှိသေးပါ") }
         }
     }
 }

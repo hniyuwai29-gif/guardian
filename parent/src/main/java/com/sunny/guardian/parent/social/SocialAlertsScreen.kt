@@ -101,11 +101,21 @@ internal fun SocialAlertsScreen(familyId: String) {
     }
 
     val currentKeywords = keywords
-    val currentAlerts = alerts
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("parent_display_filters", 0) }
+    var muted by remember(familyId) { mutableStateOf(prefs.getStringSet("social:$familyId", emptySet()).orEmpty().toSet()) }
+    val apps = (alerts.orEmpty().mapNotNull { it.getString("appPackage") } + muted).distinct().sorted()
+    val currentAlerts = alerts?.filter { it.getString("appPackage") !in muted }
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        items(apps, key = { "app:$it" }) { pkg ->
+            androidx.compose.material3.FilterChip(pkg !in muted, {
+                muted = if (pkg in muted) muted - pkg else muted + pkg
+                prefs.edit().putStringSet("social:$familyId", muted).apply()
+            }, { Text("ဤဖုန်းတွင် ပြရန် · $pkg") })
+        }
         item {
             Text(stringResource(R.string.social_keywords_title), style = MaterialTheme.typography.headlineSmall)
         }

@@ -152,7 +152,7 @@ fun PairingScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "Family Pairing",
+                text = "မိသားစု ချိတ်ဆက်ရန်",
                 style = MaterialTheme.typography.titleLarge
             )
 
@@ -164,7 +164,7 @@ fun PairingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Show this QR code to the child phone",
+                        text = "ဤ QR ကုဒ်ကို ကလေးဖုန်းဖြင့် ဖတ်ပါ",
                         style = MaterialTheme.typography.titleMedium
                     )
 
@@ -188,7 +188,7 @@ fun PairingScreen(
                             Image(
                                 bitmap = qrBitmap.asImageBitmap(),
                                 contentDescription =
-                                    "Guardian family pairing QR code",
+                                    "မိသားစု ချိတ်ဆက်ရန် QR ကုဒ်",
                                 modifier = Modifier.size(280.dp)
                             )
                         }
@@ -198,7 +198,7 @@ fun PairingScreen(
 
                     familyId?.let {
                         Text(
-                            text = "Family ID",
+                            text = "မိသားစု အမှတ်",
                             style = MaterialTheme.typography.labelMedium
                         )
                         Text(
@@ -212,7 +212,7 @@ fun PairingScreen(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                text = "Open Guardian Child on the other phone and scan this QR code. The child must confirm joining the family.",
+                text = "ကလေးဖုန်းတွင် အက်ပ်ကိုဖွင့်၍ ဤ QR ကုဒ်ကို ဖတ်ပါ။ မိသားစုနှင့် ချိတ်ဆက်ရန် ကလေးဖုန်းမှ အတည်ပြုရမည်။",
                 style = MaterialTheme.typography.bodyMedium
             )
 
@@ -222,7 +222,7 @@ fun PairingScreen(
                 onClick = onDone,
                 enabled = !loading
             ) {
-                Text("Done")
+                Text("ပြီးပါပြီ")
             }
         }
     }
