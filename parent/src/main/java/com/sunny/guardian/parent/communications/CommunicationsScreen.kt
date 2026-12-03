@@ -52,6 +52,11 @@ fun CommunicationsScreen(familyId: String) {
                 label = { Text(stringResource(R.string.communications_sms)) }
             )
         }
+        var edit by rememberSaveable { mutableStateOf(false) }
+        androidx.compose.material3.TextButton(onClick = { edit = true }) {
+            Text(if (showSms) "စာတို စကားလုံးများ ပြင်ဆင်ရန်" else "ဖုန်းနံပါတ် စစ်ထုတ်မှု ပြင်ဆင်ရန်")
+        }
+        if (edit) FilterEditor(familyId, showSms) { edit = false }
         CommunicationsHistory(familyId, showSms)
     }
 }

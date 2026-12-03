@@ -91,7 +91,10 @@ internal fun CameraScreen(familyId: String) {
 
     val commandStatus = sessionCommandStatus(familyId, pending)
 
+    var backCamera by rememberSaveable { mutableStateOf(false) }
+
     fun request(facing: String) {
+        backCamera = facing == "back"
         sending = true
         requestStatus = 0
         scope.launch {
@@ -121,6 +124,10 @@ internal fun CameraScreen(familyId: String) {
                 Button(onClick = { request("back") }, enabled = enabled, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.camera_back))
                 }
+            }
+            if (backCamera) {
+                androidx.compose.material3.FilterChip(false, {}, { Text("ဖလက်ရှ်မီး") }, enabled = false)
+                Text("ဖလက်ရှ်မီးကို နောက်အပ်ဒိတ်တွင် အသုံးပြုနိုင်မည်။")
             }
             if (sending) CircularProgressIndicator()
             if (requestStatus != 0) Text(stringResource(requestStatus))

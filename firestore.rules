@@ -224,15 +224,79 @@ service cloud.firestore {
       // Location points
       // --------------------------------
 
+      match /requests/{id} {
+        function paired() {
+          let family = familyData(familyId);
+          return family.get("active", true) == true && family.childDeviceId != "";
+        }
+        function validRequest(d) {
+          return d.status == "pending" && d.createdAt == request.time
+            && d.childDeviceId == request.auth.uid
+            && ((d.type == "extra_time" && d.minutes is int && d.minutes == 15
+              && d.keys().hasOnly(["type", "minutes", "status", "createdAt", "childDeviceId"]))
+              || (d.type == "app_unlock" && d.packageName is string
+                && d.packageName.size() <= 255 && d.packageName.matches("[A-Za-z0-9_]+([.][A-Za-z0-9_]+)+")
+                && d.keys().hasOnly(["type", "packageName", "status", "createdAt", "childDeviceId"])));
+        }
+        allow create: if paired() && isChild(familyId) && validRequest(request.resource.data);
+        allow read: if paired() && (isParent(familyId) ||
+          (isChild(familyId) && resource.data.childDeviceId == request.auth.uid));
+        allow update: if paired() && isParent(familyId) && resource.data.status == "pending"
+          && resource.data.childDeviceId == familyData(familyId).childDeviceId
+          && request.resource.data.status in ["approved", "denied"]
+          && ((resource.data.type == "extra_time" && request.resource.data.status == "approved"
+            && request.resource.data.approvedMinutes == resource.data.minutes
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "approvedMinutes"]))
+            || ((request.resource.data.status == "denied" || resource.data.type == "app_unlock")
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])));
+      }
+
+      function settingsPair() {
+        let f = familyData(familyId);
+        return f.get("active", true) == true && f.childDeviceId != "";
+      }
+
+      // Round-tripping the delimited strings rejects non-strings and embedded delimiters.
+      function textList(values) {
+        return values is list && values.size() <= 100 &&
+          (values.size() == 0 || values.join("\n").split("\n") == values);
+      }
+
+      match /settings/callFilter {
+        allow get: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isParent(familyId)
+          && request.resource.data.keys().hasOnly(["mode", "numbers"])
+          && request.resource.data.mode in ["off", "blacklist", "whitelist"]
+          && textList(request.resource.data.numbers);
+      }
+      match /settings/smsKeywords {
+        allow get: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isParent(familyId)
+          && request.resource.data.keys().hasOnly(["keywords"])
+          && textList(request.resource.data.keywords);
+      }
+
       match /settings/webFilter {
         function activeWebFilterPair() {
           return familyData(familyId).get("active", true) == true
             && familyData(familyId).childDeviceId != "";
         }
 
+        function allowedDomains(domains) {
+          let label = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?";
+          let domain = label + "([.]" + label + ")*";
+          return textList(domains) && (domains.size() == 0 ||
+            (domains.join(",").split(",") == domains &&
+             domains.join(",").matches(domain + "(," + domain + ")*")));
+        }
+
         allow get: if (isParent(familyId) || isChild(familyId)) && activeWebFilterPair();
         allow create, update: if isParent(familyId) && activeWebFilterPair()
-          && request.resource.data.keys().hasOnly(["blockedDomains", "enabled"])
+          && request.resource.data.keys().hasOnly(["blockedDomains", "enabled", "mode", "allowedDomains"])
+          && request.resource.data.get("mode", "off") in ["off", "blacklist", "whitelist"]
+          && allowedDomains(request.resource.data.get("allowedDomains", []))
+          && (!("mode" in request.resource.data) ||
+            request.resource.data.enabled == (request.resource.data.mode == "blacklist"))
           && request.resource.data.blockedDomains is list
           && request.resource.data.enabled is bool;
       }

@@ -38,6 +38,8 @@ internal fun SosButton(familyId: String) {
     var sending by remember(familyId) { mutableStateOf(false) }
     var message by remember(familyId) { mutableStateOf<Int?>(null) }
 
+    var countdown by remember(familyId) { mutableStateOf(0) }
+    var job by remember(familyId) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     Column(Modifier.fillMaxWidth()) {
         Button(
             modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
@@ -48,9 +50,15 @@ internal fun SosButton(familyId: String) {
             enabled = !sending,
             onClick = {
                 sending = true
-                message = R.string.sos_sending
-                scope.launch {
+                message = null
+                job = scope.launch {
                     try {
+                        for (second in 5 downTo 1) {
+                            countdown = second
+                            kotlinx.coroutines.delay(1000)
+                        }
+                        countdown = 0
+                        message = R.string.sos_sending
                         val alert = mutableMapOf<String, Any>(
                             "type" to "sos",
                             "timestamp" to FieldValue.serverTimestamp()
@@ -76,12 +84,16 @@ internal fun SosButton(familyId: String) {
                     } catch (_: Exception) {
                         message = R.string.sos_failed
                     } finally {
+                        countdown = 0
                         sending = false
                     }
                 }
             }
         ) {
             Text(stringResource(R.string.sos_button), style = MaterialTheme.typography.titleLarge)
+        }
+        if (countdown > 0) {
+            Button(onClick = { job?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("ပယ်ဖျက်ရန် · $countdown စက္ကန့်") }
         }
         message?.let {
             Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite })

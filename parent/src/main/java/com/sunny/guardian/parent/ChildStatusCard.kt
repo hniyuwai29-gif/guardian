@@ -21,7 +21,7 @@ private val labels = mapOf(
 )
 
 @Composable
-internal fun ChildStatusCard(family: String) {
+internal fun ChildStatusCard(family: String, details: Boolean = false, onMissing: (Int?) -> Unit = {}) {
     var attempt by remember(family) { mutableIntStateOf(0) }
     var snapshot by remember(family, attempt) { mutableStateOf<DocumentSnapshot?>(null) }
     var failed by remember(family, attempt) { mutableStateOf(false) }
@@ -47,9 +47,12 @@ internal fun ChildStatusCard(family: String) {
     }
     val doc = snapshot
     val seen = doc?.getTimestamp("lastSeenAt")?.toDate()
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(10.dp)) {
-            Text("ကလေးဖုန်း အခြေအနေ", style = MaterialTheme.typography.titleMedium)
+    val flags = doc?.get("permissions") as? Map<*, *>
+    LaunchedEffect(flags) { onMissing(flags?.values?.count { it == false }) }
+    Card(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = guardianColors.primary, contentColor = androidx.compose.ui.graphics.Color.White)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("မောင်လေး", style = MaterialTheme.typography.headlineMedium)
             when {
                 failed -> TextButton(onClick = { attempt++ }) { Text("အခြေအနေ ဖတ်မရပါ · ပြန်စမ်းရန်") }
                 doc == null -> Text("ရယူနေသည်…")
@@ -63,17 +66,22 @@ internal fun ChildStatusCard(family: String) {
                         else -> "အော့ဖ်လိုင်း"
                     }
                     val charging = if (doc.getBoolean("isCharging") == true) " · အားသွင်းနေသည်" else ""
-                    Text("$state · ဘက်ထရီ ${doc.getLong("batteryPercent")}%$charging · ဗားရှင်း ${doc.getString("appVersionName")} (${doc.getLong("appVersionCode")})")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (chip in listOf(state, "ဘက်ထရီ ${doc.getLong("batteryPercent") ?: "—"}%$charging")) {
+                            Surface(shape = androidx.compose.foundation.shape.CircleShape) {
+                                Text(chip, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                    Text("ဗားရှင်း ${doc.getString("appVersionName") ?: "—"} (${doc.getLong("appVersionCode") ?: "—"})")
                     val formatter = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.forLanguageTag("my"))
                     Text("နောက်ဆုံး မြင်ရချိန် · ${formatter.format(seen)}")
                     if (doc.metadata.isFromCache) Text("ဖုန်းတွင် သိမ်းထားသည့် နောက်ဆုံး အခြေအနေ")
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        labels.forEach { (key, label) ->
-                            val ok = doc.getBoolean("permissions.$key") == true
-                            Text("$label ${if (ok) "✓" else "✗"}",
-                                color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                        }
+                    if (details) labels.forEach { (key, label) ->
+                        val mark = when (flags?.get(key)) { true -> "✓"; false -> "✗"; else -> "—" }
+                        Text("$mark  $label")
                     }
+
                 }
             }
             Text("မျှဝေမှုဖွင့်ပြီး ဝန်ဆောင်မှုများ လည်ပတ်နေစဉ် ၅ မိနစ်ခန့်တိုင်း ပို့သည်။ နောက်ဆုံး မြင်ရချိန်သည် ဆာဗာသို့ နောက်ဆုံး အောင်မြင်စွာ ပို့ခဲ့သည့်အချိန် ဖြစ်သည်။",

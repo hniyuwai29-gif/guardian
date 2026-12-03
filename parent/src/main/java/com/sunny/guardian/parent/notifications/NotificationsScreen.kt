@@ -89,6 +89,9 @@ fun NotificationsScreen(familyId: String) {
 
     // Firestore supplies newest entries first. Grouping preserves the first-seen
     // app order and the order of entries inside each app.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("parent_display_filters", 0) }
+    var muted by remember(familyId) { mutableStateOf(prefs.getStringSet("notifications:$familyId", emptySet()).orEmpty().toSet()) }
     val groups = remember(currentEntries) { currentEntries.groupBy { it.appPackage } }
     val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     LazyColumn(
@@ -99,13 +102,19 @@ fun NotificationsScreen(familyId: String) {
         groups.forEach { (appPackage, notifications) ->
             item(key = "app:$appPackage") {
                 Column(Modifier.padding(top = 8.dp)) {
+                    androidx.compose.material3.FilterChip(appPackage in muted, {
+                        muted = if (appPackage in muted) muted - appPackage else muted + appPackage
+                        prefs.edit().putStringSet("notifications:$familyId", muted).apply()
+                    }, { Text("ဤအက်ပ် အသိပေးချက်များ ဝှက်ရန်") })
+                    androidx.compose.material3.TextButton(onClick = { context.startActivity(android.content.Intent(context,
+                        com.sunny.guardian.parent.blocking.BlockedAppsActivity::class.java)) }) { Text("ဤအက်ပ် ပိတ်ဆို့ရန်") }
                     Text(notifications.first().appName, style = MaterialTheme.typography.titleMedium)
                     if (notifications.first().appName != appPackage) {
                         Text(appPackage, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            items(notifications, key = { "notification:${it.id}" }) { notification ->
+            if (appPackage !in muted) items(notifications, key = { "notification:${it.id}" }) { notification ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (notification.title.isNotBlank()) {
