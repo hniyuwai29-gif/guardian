@@ -1,10 +1,7 @@
 package com.sunny.guardian.child.diagnostics
 
 import android.Manifest.permission.*
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -12,11 +9,9 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
-import androidx.core.app.NotificationCompat
 import androidx.work.*
 import com.google.firebase.firestore.FieldValue
 import com.sunny.guardian.child.FamilyPreferences
-import com.sunny.guardian.child.R
 import com.sunny.guardian.child.alerts.AlertsService
 import com.sunny.guardian.child.blocking.isAppBlockingServiceEnabled
 import com.sunny.guardian.child.location.LocationForegroundService
@@ -34,28 +29,26 @@ internal fun batteryExempt(context: Context) =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 
 internal object Heartbeat {
-    private const val CONSENT = "statusSharingFamily"
-    private const val CHANNEL = "guardian_status_sharing"
-    private const val NOTICE = 32601
     private const val TAG = "guardian-heartbeat"
 
-    fun family(c: Context) = FamilyPreferences.getFamilyId(c)?.takeIf {
-        it.isNotBlank() && FamilyPreferences.preferences(c).getString(CONSENT, null) == it
-    }
+    // Heartbeat is part of pairing: once paired, status flows to the parent
+    // automatically (like usage uploads). No separate child-side toggle.
+    fun family(c: Context) = FamilyPreferences.getFamilyId(c)?.takeIf { it.isNotBlank() }
 
-    fun enable(c: Context): Boolean {
-        val id = FamilyPreferences.getFamilyId(c) ?: return false
-        val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Guardian · စက်အခြေအနေ မျှဝေမှု", NotificationManager.IMPORTANCE_LOW))
-        if (!nm.areNotificationsEnabled() || nm.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
-        FamilyPreferences.preferences(c).edit().putString(CONSENT, id).apply()
-        return arm(c)
+    fun enable(c: Context): Boolean = arm(c)
+
+    /** Send one heartbeat immediately (Setup check "send now"). */
+    fun pulse(c: Context) {
+        val id = family(c) ?: return
+        WorkManager.getInstance(c).enqueueUniqueWork(
+            "$TAG-pulse-$id", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<HeartbeatWorker>()
+                .setInputData(workDataOf("family" to id, "start" to true)).addTag(TAG).build()
+        )
     }
 
     fun stop(c: Context) {
-        FamilyPreferences.preferences(c).edit().remove(CONSENT).apply()
         WorkManager.getInstance(c).cancelAllWorkByTag(TAG)
-        c.getSystemService(NotificationManager::class.java).cancel(NOTICE)
     }
 
     fun arm(c: Context): Boolean = try {
@@ -67,15 +60,6 @@ internal object Heartbeat {
 
     private fun schedule(c: Context): Boolean {
         val id = family(c) ?: return false
-        val nm = c.getSystemService(NotificationManager::class.java)
-        if (!nm.areNotificationsEnabled() || nm.getNotificationChannel(CHANNEL)?.importance in listOf(null, NotificationManager.IMPORTANCE_NONE)) return false
-        val stop = PendingIntent.getBroadcast(c, NOTICE, Intent(c, StopStatusSharing::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(c, NOTICE, Intent(c, SetupCheckActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(NOTICE, NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_wifi_status)
-            .setContentTitle("Guardian · မိဘထံ စက်အခြေအနေ မျှဝေနေသည်")
-            .setContentText("ဘက်ထရီ၊ ဗားရှင်းနှင့် ခွင့်ပြုချက် အခြေအနေများ")
-            .setContentIntent(open).setDeleteIntent(stop).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(0, "မျှဝေမှု ရပ်ရန်", stop).build())
         val wm = WorkManager.getInstance(c)
         wm.enqueueUniquePeriodicWork("$TAG-base-$id", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<HeartbeatWorker>(15, TimeUnit.MINUTES)
@@ -85,12 +69,6 @@ internal object Heartbeat {
         return true
     }
 
-    fun visible(c: Context): Boolean {
-        val nm = c.getSystemService(NotificationManager::class.java)
-        return nm.areNotificationsEnabled() && nm.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE &&
-            nm.activeNotifications.any { it.id == NOTICE }
-    }
-
     fun follow(c: Context, id: String, slot: Int) {
         WorkManager.getInstance(c).enqueueUniqueWork("$TAG-follow-$id-$slot", ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<HeartbeatWorker>().setInitialDelay(5, TimeUnit.MINUTES)
@@ -98,15 +76,11 @@ internal object Heartbeat {
     }
 }
 
-class StopStatusSharing : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Heartbeat.stop(context)
-}
-
 class HeartbeatWorker(private val app: Context, params: WorkerParameters) : CoroutineWorker(app, params) {
     override suspend fun doWork(): Result = mutex.withLock {
         val id = inputData.getString("family") ?: return@withLock Result.success()
         try {
-            if (Heartbeat.family(app) != id || !Heartbeat.visible(app)) return@withLock Result.success()
+            if (Heartbeat.family(app) != id) return@withLock Result.success()
             val running = AlertsService.isRunning || LockCommandService.isRunning ||
                 LocationForegroundService.isRunning || UsageForegroundService.isRunning
             if (running) Heartbeat.follow(app, id, 1 - inputData.getInt("slot", 0))
@@ -120,7 +94,7 @@ class HeartbeatWorker(private val app: Context, params: WorkerParameters) : Coro
             val ref = db.collection("families").document(id).collection("status").document("child")
             // An online transaction prevents an offline queued write from appearing fresh hours later.
             db.runTransaction { tx ->
-                check(Heartbeat.family(app) == id && Heartbeat.visible(app))
+                check(Heartbeat.family(app) == id)
                 tx.set(ref, payload)
                 Unit
             }.await()
