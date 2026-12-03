@@ -62,7 +62,11 @@ class BlockedAppsActivity : ComponentActivity() {
                             modifier = Modifier.systemBarsPadding().padding(24.dp)
                         )
                     } else {
-                        BlockedAppsScreen(familyId)
+                        when (intent.getStringExtra("editor")) {
+                            "allowed" -> ExceptionEditor(familyId, zone = false)
+                            "zone" -> ExceptionEditor(familyId, zone = true)
+                            else -> BlockedAppsScreen(familyId)
+                        }
                     }
                 }
             }

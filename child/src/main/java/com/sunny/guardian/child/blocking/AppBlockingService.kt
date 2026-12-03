@@ -63,6 +63,8 @@ class AppBlockingService : AccessibilityService() {
     private var usage = emptyMap<String, Long>()
     private var schedules = emptyMap<String, AppSchedule>()
     private var scheduleJob: Job? = null
+    private var grants = AccessGrants()
+    private var grantsJob: Job? = null
     private var phoneLocked = false
     private val dailyUsage by lazy { DailyAppUsage(this) { !isExemptFromPhoneLock(it) } }
     private var foregroundPackage: String? = null
@@ -91,6 +93,8 @@ class AppBlockingService : AccessibilityService() {
         policyJob?.cancel()
         rule = null
         usageDate = null
+        grantsJob?.cancel()
+        grants = AccessGrants()
         scheduleJob?.cancel()
         schedules = emptyMap()
         usage = emptyMap()
@@ -103,6 +107,23 @@ class AppBlockingService : AccessibilityService() {
         }
 
         refreshPolicy()
+        grantsJob = scope.launch {
+            while (isActive) {
+                try {
+                    PairingRepository().ensureAnonymousSignIn()
+                    val uid = requireNotNull(com.sunny.guardian.core.firebase.FirebaseServices.auth.currentUser?.uid)
+                    accessGrants(pairedId, uid).collect {
+                        grants = it
+                        dismissLockScreen()
+                        enforceRule()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    delay(5_000)
+                }
+            }
+        }
         scheduleJob = scope.launch {
             while (isActive) {
                 try {
@@ -167,7 +188,7 @@ class AppBlockingService : AccessibilityService() {
                     }
                 }
 
-                if (schedules.isNotEmpty() || phoneLocked != isPhoneLocked(ZonedDateTime.now())) enforceRule()
+                if (schedules.isNotEmpty() || grants.approvals.isNotEmpty() || phoneLocked != isPhoneLocked(ZonedDateTime.now())) enforceRule()
                 delay(5_000)
             }
         }
@@ -176,11 +197,20 @@ class AppBlockingService : AccessibilityService() {
     private fun isPhoneLocked(now: ZonedDateTime): Boolean {
         val limit = rule?.dailyLimitMinutes ?: 0
         val reachedLimit = limit > 0 && usageDate == now.toLocalDate() &&
-            usage.values.sum() >= limit * 60_000L
+            usage.values.sum() >= (limit + grants.bonus(now)) * 60_000L
         val manual = preferences.getString(MANUAL_LOCK_FAMILY, null) == familyId &&
             preferences.getLong(MANUAL_LOCK_UNTIL, 0) > now.toInstant().toEpochMilli()
         return familyId != null && (manual || reachedLimit ||
-            rule?.downtimeSchedule?.isActiveAt(now.toLocalTime()) == true)
+            (rule?.downtimeSchedule?.isActiveAt(now.toLocalTime()) == true && downtimeAppliesHere(now)))
+    }
+
+    private fun downtimeAppliesHere(now: ZonedDateTime): Boolean {
+        if (grants.downtimeZone.isEmpty()) return true
+        val family = familyId ?: return false
+        val uid = com.sunny.guardian.core.firebase.FirebaseServices.auth.currentUser?.uid ?: return false
+        return com.sunny.guardian.child.location.GeofenceMonitor.recentlyInside(
+            this, family, uid, grants.downtimeZone, now.toInstant().toEpochMilli()
+        )
     }
 
     private fun enforceRule() {
@@ -191,11 +221,13 @@ class AppBlockingService : AccessibilityService() {
         phoneLocked = locked
 
         val app = foregroundPackage
+        if (app == packageName || app in grants.allowed) return
         if (app != null && app !in SYSTEM_PACKAGES) {
             val blockPhone = locked && !isExemptFromPhoneLock(app)
             val blockApp = app != packageName && app in rule?.blockedApps.orEmpty() && !isHomeApp(app)
             val reason = when {
                 blockPhone -> R.string.phone_time_up
+                grants.unlocked(app, now.toInstant().toEpochMilli()) -> null
                 blockApp -> R.string.app_blocking_locked
                 else -> scheduleReason(app, now)
             }

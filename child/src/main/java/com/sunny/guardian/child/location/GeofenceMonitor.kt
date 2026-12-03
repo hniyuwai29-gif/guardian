@@ -42,6 +42,7 @@ internal class GeofenceMonitor(
         if (!fix.hasAccuracy() || !fix.accuracy.isFinite() || fix.accuracy <= 0f) return
 
         val distance = FloatArray(1)
+        val insideZones = mutableSetOf<String>()
         for (document in zones.documents) {
             if (!stillSharing()) return
             val zone = document.toObject(SafeZone::class.java) ?: continue
@@ -62,6 +63,7 @@ internal class GeofenceMonitor(
                 else -> continue
             }
 
+            if (inside) insideZones += document.id
             val confirmed = "$configuration$inside"
             if (previous == confirmed) continue
             val edit = state.edit().putString(key, confirmed)
@@ -82,12 +84,28 @@ internal class GeofenceMonitor(
             if (stillSharing()) send(pendingKey, event)
         }
 
+        if (stillSharing()) {
+            state.edit().putStringSet("confirmedInside", insideZones)
+                .putLong("confirmedAt", timestamp.toDate().time).apply()
+        }
+
         val currentKeys = zones.documents.mapTo(mutableSetOf()) { "zone:${it.id}" }
         val obsoleteKeys = state.all.keys.filter { it.startsWith("zone:") && it !in currentKeys }
         if (obsoleteKeys.isNotEmpty()) {
             val edit = state.edit()
             obsoleteKeys.forEach { edit.remove(it) }
             check(edit.commit())
+        }
+    }
+
+    companion object {
+        fun recentlyInside(context: Context, familyId: String, uid: String, zone: String, now: Long): Boolean {
+            if (!LocationPreferences.isEnabled(context) || LocationPreferences.getFamilyId(context) != familyId ||
+                !LocationForegroundService.isIndicatorVisible(context)) return false
+            val stored = context.getSharedPreferences("geofences_${familyId}_$uid", Context.MODE_PRIVATE)
+            return stored.getString("session", null) == LocationPreferences.sharingSession(context) &&
+                now - stored.getLong("confirmedAt", 0) in 0L..1_800_000L &&
+                zone in stored.getStringSet("confirmedInside", emptySet()).orEmpty()
         }
     }
 

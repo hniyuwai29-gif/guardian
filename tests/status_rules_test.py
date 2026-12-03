@@ -110,7 +110,25 @@ class StatusRules(unittest.TestCase):
         data.update(type="app_unlock", packageName="com.example.app")
         self.assertEqual(200, create("child"))
         self.assertEqual(403, decide("parent", status="approved", packageName="com.other.app"))
-        self.assertEqual(200, decide("parent", status="denied"))
+        self.assertEqual(403, decide("parent", status="approved", approvedAt="yesterday"))
+        write = {"update": {"name": path, "fields": fields({"status": "approved"})},
+                 "updateMask": {"fieldPaths": ["status"]},
+                 "updateTransforms": [{"fieldPath": "approvedAt", "setToServerValue": "REQUEST_TIME"}]}
+        self.assertEqual(200, self.request("parent", "POST", ROOT + ":commit", {"writes": [write]}))
+        self.assertEqual(403, self.request("parent", "POST", ROOT + ":commit", {"writes": [write]}))
+
+    def test_access_exceptions(self):
+        for suffix, valid in [("alwaysAllowed/packages/com.example.reader", {"allowed": True}),
+                              ("downtimeZone", {"zoneId": "home"})]:
+            path = self.family + "/settings/" + suffix
+            self.assertEqual(200, self.request("parent", "PATCH", path, {"fields": fields(valid)}))
+            self.assertEqual(200, self.request("child", "GET", path))
+            self.assertEqual(403, self.request("outsider", "GET", path))
+            self.assertEqual(403, self.request("child", "PATCH", path, {"fields": fields(valid)}))
+            self.assertEqual(403, self.request("parent", "PATCH", path, {"fields": fields(dict(valid, other=True))}))
+            self.assertEqual(403, self.request("child", "DELETE", path))
+        path = self.family + "/settings/alwaysAllowed/packages/plain"
+        self.assertEqual(403, self.request("parent", "PATCH", path, {"fields": fields({"allowed": True})}))
 
     def test_filter_settings(self):
         for name, data, key in [

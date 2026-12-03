@@ -116,6 +116,7 @@ internal fun Requests(family: String) {
                     busy = busy + doc.id
                     writeError = false
                     val update = mutableMapOf<String, Any>("status" to if (approve) "approved" else "denied")
+                    if (approve) update["approvedAt"] = com.google.firebase.firestore.FieldValue.serverTimestamp()
                     if (approve && extra && minutes != null) update["approvedMinutes"] = minutes
                     doc.reference.update(update).addOnCompleteListener {
                         busy = busy - doc.id
