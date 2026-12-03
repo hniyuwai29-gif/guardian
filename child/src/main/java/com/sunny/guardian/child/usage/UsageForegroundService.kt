@@ -42,6 +42,8 @@ class UsageForegroundService : Service() {
         if (
             intent?.action == UsageTrackingConfig.ACTION_STOP
         ) {
+            com.sunny.guardian.child.boot.ServiceRestarter.setUsageTrackingWanted(this, false)
+
             UsageTrackingScheduler.cancel(this)
 
             stopForeground(STOP_FOREGROUND_REMOVE)
