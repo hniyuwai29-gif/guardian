@@ -34,6 +34,13 @@ class SetupCheckActivity : ComponentActivity() {
                 Button(onClick = { startActivity(Intent(this, DiagnosticsActivity::class.java)) }) {
                     Text("စက်တွင်း ဖြစ်ရပ်မှတ်တမ်း")
                 }
+                if (com.sunny.guardian.child.FamilyPreferences.getFamilyId(this) != null) {
+                    Text("မိဘထံ စက်အခြေအနေ အလိုအလျောက် မျှဝေနေသည် — နောက်ဆုံး ဆက်သွယ်ချိန်၊ ဘက်ထရီ၊ အက်ပ်ဗားရှင်းနှင့် ခွင့်ပြုချက်များ (၅ မိနစ်ခန့်တစ်ခါ)။")
+                    Button(onClick = {
+                        Heartbeat.pulse(this)
+                        Toast.makeText(this, "အခြေအနေ ပို့လိုက်ပြီ။", Toast.LENGTH_SHORT).show()
+                    }) { Text("အခြေအနေ အခုပို့ရန်") }
+                }
                 rows.forEach { row ->
                     val status = when (row.pass) {
                         true -> "ပြည့်မီ"
@@ -63,7 +70,7 @@ class SetupCheckActivity : ComponentActivity() {
             add(Check("ပြင်ပမှ APK ထည့်သွင်းခွင့်", null,
                 "ဤခွင့်ပြုချက်သည် APK ကို ဖွင့်သည့် ဘရောက်ဇာ သို့မဟုတ် ဖိုင်မန်နေဂျာနှင့် သက်ဆိုင်သည်။ ထိုအက်ပ်၏ အခြေအနေကို စနစ်စာရင်းတွင် စစ်ဆေးပါ။",
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)))
-            add(Check("ဘက်ထရီ ချွေတာမှုမှ ကင်းလွတ်ခွင့်", getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
+            add(Check("ဘက်ထရီ ချွေတာမှုမှ ကင်းလွတ်ခွင့်", batteryExempt(this@SetupCheckActivity),
                 "ခွင့်ပြုထားပါက ဖုန်း restart ပြီးနောက်တွင်လည်း နောက်ခံတွင် ဆက်လက် အလုပ်လုပ်နိုင်မည်။ မခွင့်ပြုထားပါက စနစ်က app ကို ရပ်ပစ်နိုင်သည်။",
                 Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null))))
             add(Check("ထုတ်လုပ်သူ၏ နောက်ခံ ခွင့်ပြုချက် — ${OemGuidance.manufacturerLabel()}", null,

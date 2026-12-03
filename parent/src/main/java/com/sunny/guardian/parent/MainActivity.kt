@@ -7,6 +7,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -321,9 +323,11 @@ fun UsageDashboardScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
 
+        ChildStatusCard(familyId)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -442,8 +446,7 @@ fun UsageDashboardScreen(
 
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                        .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator()
@@ -480,8 +483,7 @@ fun UsageDashboardScreen(
 
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                        .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("No usage reports available for today.")
@@ -490,39 +492,21 @@ fun UsageDashboardScreen(
 
             else -> {
 
-                androidx.compose.foundation.lazy.LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-
-                    item {
-                        UsageBarChart(reports)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    UsageBarChart(reports)
+                    Text(
+                        text = "Top 5 Applications",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    topFiveApps.forEachIndexed { index, report ->
+                        TopAppItem(rank = index + 1, report = report)
                     }
-
-                    item {
-                        Text(
-                            text = "Top 5 Applications",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    items(topFiveApps.size) { index ->
-                        TopAppItem(
-                            rank = index + 1,
-                            report = topFiveApps[index]
-                        )
-                    }
-
-                    item {
-                        Text(
-                            text = lastUpdated?.let {
-                                "Last updated: $it"
-                            } ?: "Not updated yet",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = lastUpdated?.let { "Last updated: $it" } ?: "Not updated yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

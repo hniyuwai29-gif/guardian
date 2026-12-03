@@ -29,6 +29,7 @@ object FamilyPreferences {
         context: Context,
         familyId: String
     ) {
+        if (getFamilyId(context) != familyId) com.sunny.guardian.child.diagnostics.Heartbeat.stop(context)
         preferences(context).edit()
             .putString(KEY_FAMILY_ID, familyId)
             .putLong(KEY_IMAGE_SCAN_START, System.currentTimeMillis() / 1000)
@@ -41,6 +42,7 @@ object FamilyPreferences {
 
     @Synchronized
     fun clearFamilyId(context: Context) {
+        com.sunny.guardian.child.diagnostics.Heartbeat.stop(context)
         preferences(context).edit()
             .remove(KEY_FAMILY_ID)
             .remove(KEY_IMAGE_SCAN_START)
