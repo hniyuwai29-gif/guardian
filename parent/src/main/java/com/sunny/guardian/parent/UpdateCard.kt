@@ -77,11 +77,12 @@ internal fun UpdateCard(family: String) {
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
     }
     val latest = latestCode
+    val childCode = childVersionCode
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("App Update", style = MaterialTheme.typography.titleMedium)
-            if (latest != null && childVersionCode != null && latest > childVersionCode) {
+            if (latest != null && childCode != null && latest > childCode) {
                 Text(
                     "ကလေးဖုန်းတွင် update ရရှိနိုင်သည် — v$latestName ($latest)",
                     color = MaterialTheme.colorScheme.error
