@@ -127,19 +127,21 @@ class LockCommandService : Service() {
                 when (command.getString("type")) {
                     "audio_start", "screen_start", "camera_snapshot" -> sessionCommands.request(family, command)
                     "audio_stop", "screen_stop" -> stopSession(familyId, command)
-                    "lock_now" -> {
+                    "lock_now", "unlock_now" -> {
                         if (lockJobs[command.id]?.isActive == true) continue
+                        val unlock = command.getString("type") == "unlock_now"
                         lockJobs[command.id] = scope.launch {
                             try {
                                 while (eligibleFamily(this@LockCommandService) == familyId) {
                                     try {
-                                        if (AppBlockingService.lockNow(familyId)) {
+                                        if (if (unlock) AppBlockingService.unlockNow(familyId)
+                                            else AppBlockingService.lockNow(familyId)) {
                                             val completedAt = FieldValue.serverTimestamp()
                                             firestore.batch()
                                                 .update(command.reference, mapOf("status" to "done", "completedAt" to completedAt))
                                                 .set(family.collection("commandResults").document(command.id), mapOf("completedAt" to completedAt))
                                                 .commit().await()
-                                            DeviceDiagnostics.record(this@LockCommandService, "လော့ခ်အမိန့် ပြီးဆုံး")
+                                            DeviceDiagnostics.record(this@LockCommandService, if (unlock) "လော့ခ်ဖြေ အမိန့် ပြီးဆုံး" else "လော့ခ်အမိန့် ပြီးဆုံး")
                                             break
                                         }
                                     } catch (cancelled: CancellationException) {
