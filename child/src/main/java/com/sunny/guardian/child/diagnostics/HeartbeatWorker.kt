@@ -98,6 +98,7 @@ class HeartbeatWorker(private val app: Context, params: WorkerParameters) : Coro
                 tx.set(ref, payload)
                 Unit
             }.await()
+            UpdateChecker.checkNow(app)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
