@@ -173,6 +173,43 @@ service cloud.firestore {
       // Parental control rules
       // --------------------------------
 
+      match /appSchedules/{id} {
+        function paired() {
+          let family = familyData(familyId);
+          return family.get("active", true) == true && family.childDeviceId != "";
+        }
+
+        function validWindow(w) {
+          return w is map && w.keys().hasOnly(["days", "startMinute", "endMinute"])
+            && w.days is list && w.days.size() >= 1 && w.days.size() <= 7
+            && w.days.toSet().size() == w.days.size()
+            && w.days.hasOnly([1, 2, 3, 4, 5, 6, 7])
+            && w.startMinute is int && w.startMinute >= 0 && w.startMinute < 1440
+            && w.endMinute is int && w.endMinute >= 0 && w.endMinute < 1440
+            && w.startMinute != w.endMinute;
+        }
+
+        function validSchedule(d) {
+          let w = d.windows;
+          return ((id == "games" && d.keys().hasOnly(["dailyLimitMinutes", "windows"]))
+            || (id.matches("[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+")
+                && d.keys().hasOnly(["isGame", "dailyLimitMinutes", "windows"]) && d.isGame is bool))
+            && d.dailyLimitMinutes is int && d.dailyLimitMinutes >= 0 && d.dailyLimitMinutes <= 1440
+            && w is list && w.size() <= 7
+            && (w.size() <= 0 || validWindow(w[0]))
+            && (w.size() <= 1 || validWindow(w[1]))
+            && (w.size() <= 2 || validWindow(w[2]))
+            && (w.size() <= 3 || validWindow(w[3]))
+            && (w.size() <= 4 || validWindow(w[4]))
+            && (w.size() <= 5 || validWindow(w[5]))
+            && (w.size() <= 6 || validWindow(w[6]));
+        }
+
+        allow read: if paired() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if paired() && isParent(familyId) && validSchedule(request.resource.data);
+        allow delete: if false;
+      }
+
       match /rules/{ruleId} {
 
         allow read: if isParent(familyId)

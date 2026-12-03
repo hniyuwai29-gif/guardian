@@ -28,8 +28,8 @@ internal class DailyAppUsage(context: Context, private val counts: (String) -> B
     private val manager = context.getSystemService(UsageStatsManager::class.java)
 
     @Suppress("DEPRECATION")
-    fun millisecondsAt(now: ZonedDateTime): Long? {
-        if (!collector.hasUsageAccess()) return 0
+    fun millisecondsAt(now: ZonedDateTime): Map<String, Long>? {
+        if (!collector.hasUsageAccess()) return emptyMap()
         val today = now.toLocalDate()
         val midnight = today.atStartOfDay(now.zone).toInstant().toEpochMilli()
         val end = now.toInstant().toEpochMilli()
@@ -40,7 +40,11 @@ internal class DailyAppUsage(context: Context, private val counts: (String) -> B
         var foregroundCounts = false
         var foreground: String? = null
         var since = midnight
-        var total = 0L
+        val totals = mutableMapOf<String, Long>()
+        fun accumulate(until: Long) {
+            val app = foreground ?: return
+            if (foregroundCounts) totals[app] = (totals[app] ?: 0L) + until - since
+        }
 
         while (events.hasNextEvent() && events.getNextEvent(event)) {
             val next = when (event.eventType) {
@@ -53,13 +57,13 @@ internal class DailyAppUsage(context: Context, private val counts: (String) -> B
             }
             if (next == foreground) continue
             val transition = event.timeStamp.coerceIn(midnight, end)
-            if (foregroundCounts) total += transition - since
+            accumulate(transition)
             since = transition
             foreground = next
             foregroundCounts = next != null && countablePackages.getOrPut(next) { counts(next) }
         }
 
-        if (foregroundCounts) total += end - since
-        return total
+        accumulate(end)
+        return totals
     }
 }

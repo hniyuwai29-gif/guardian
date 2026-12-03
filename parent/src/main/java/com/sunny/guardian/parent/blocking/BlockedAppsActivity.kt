@@ -15,6 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import com.sunny.guardian.core.firebase.ScheduleRepository
+import com.sunny.guardian.core.models.AppSchedule
+import com.sunny.guardian.core.models.SHARED_GAMES
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +78,10 @@ private fun BlockedAppsScreen(familyId: String) {
     var draftApps by rememberSaveable(familyId) { mutableStateOf<ArrayList<String>?>(null) }
     val selectedApps = draftApps?.toSet().orEmpty()
     var reportedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var today by remember { mutableStateOf(emptyMap<String, Int>()) }
+    var schedules by remember { mutableStateOf<Map<String, AppSchedule>?>(null) }
+    var schedulesFailed by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var input by rememberSaveable(familyId) { mutableStateOf("") }
     var invalidInput by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
@@ -101,6 +109,7 @@ private fun BlockedAppsScreen(familyId: String) {
         reportsFailed = false
         try {
             reportedApps = usageRepository.getSeenAppPackages(familyId)
+            today = usageRepository.getTodayUsage(familyId).associate { it.appPackage to it.minutesUsed }
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
@@ -108,6 +117,23 @@ private fun BlockedAppsScreen(familyId: String) {
         }
     }
 
+    LaunchedEffect(familyId, savedApps != null, loadAttempt) {
+        if (savedApps == null) return@LaunchedEffect
+        schedulesFailed = false
+        try {
+            ScheduleRepository().updates(familyId).collect { schedules = it }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            schedulesFailed = true
+        }
+    }
+    editing?.let { id ->
+        schedules?.let { rules ->
+            ScheduleEditor(familyId, id, rules[id] ?: AppSchedule()) { editing = null }
+        }
+    }
+    val canSchedule = schedules != null && !schedulesFailed
     val canEdit = savedApps != null && !saving
     Column(
         modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 20.dp)
@@ -131,6 +157,15 @@ private fun BlockedAppsScreen(familyId: String) {
                 }
             } else {
                 item {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(enabled = canSchedule, onClick = { editing = SHARED_GAMES }) {
+                            Text("ဂိမ်းများ • စုပေါင်းကစားချိန်နှင့် အချိန်ဇယား")
+                        }
+                    }
+                    if (schedulesFailed) {
+                        Text("အချိန်ဇယားများ ဖတ်၍ မရပါ။")
+                        TextButton(onClick = { loadAttempt++ }) { Text("ထပ်ကြိုးစားမည်") }
+                    }
                     OutlinedTextField(
                         value = input,
                         onValueChange = {
@@ -145,6 +180,8 @@ private fun BlockedAppsScreen(familyId: String) {
                         enabled = canEdit,
                         singleLine = true
                     )
+                    TextButton(enabled = canSchedule && packageNamePattern.matches(input.trim()),
+                        onClick = { editing = input.trim() }) { Text("ဤအက်ပ်၏ အချိန်ဇယား ပြင်ရန်") }
                     if (invalidInput) Text("မှန်ကန်သော ပက်ကေ့ချ်အမည် ထည့်ပါ။")
                     TextButton(
                         enabled = canEdit && input.isNotBlank(),
@@ -168,7 +205,7 @@ private fun BlockedAppsScreen(familyId: String) {
                     }
                 }
 
-                val apps = (reportedApps + savedApps.orEmpty() + selectedApps).sorted()
+                val apps = (reportedApps + today.keys + savedApps.orEmpty() + selectedApps + (schedules.orEmpty().keys - SHARED_GAMES)).sorted()
                 items(apps, key = { it }) { app ->
                     val checked = app in selectedApps
                     Row(
@@ -186,6 +223,12 @@ private fun BlockedAppsScreen(familyId: String) {
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null, enabled = canEdit)
                         Text(app)
+                    }
+                    val limit = schedules?.get(app)?.dailyLimitMinutes ?: 0
+                    val limitText = if (limit == 0) "မကန့်သတ်ပါ" else "$limit မိနစ်"
+                    val used = today[app]?.let { "ယနေ့ $it မိနစ် • " }.orEmpty()
+                    TextButton(enabled = canSchedule, onClick = { editing = app }) {
+                        Text("${used}နေ့စဉ် $limitText • ပြင်ရန်")
                     }
                 }
             }

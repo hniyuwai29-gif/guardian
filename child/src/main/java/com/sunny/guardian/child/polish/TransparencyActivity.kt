@@ -47,6 +47,7 @@ class TransparencyActivity : ComponentActivity() {
                 }
                 PolishCard(R.string.app_blocking_title) {
                     Text(stringResource(R.string.transparency_blocking))
+                    Text(stringResource(R.string.transparency_game_limits))
                 }
                 PolishCard(R.string.setup_photos) {
                     Text(stringResource(R.string.transparency_photos))
