@@ -10,7 +10,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
-import com.sunny.guardian.core.models.LocationPoint
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
@@ -82,11 +82,19 @@ class LocationUploadWorker(
             }
 
             val timestamp = Timestamp.now()
-            val point = LocationPoint(lat = location.latitude, lng = location.longitude, timestamp = timestamp)
+            val fields = mutableMapOf<String, Any>(
+                "lat" to location.latitude,
+                "lng" to location.longitude,
+                "timestamp" to timestamp
+            )
+            if (location.hasAccuracy()) {
+                fields["accuracyMeters"] = location.accuracy.toDouble()
+            }
             LocationPreferences.saveSosLocation(
                 applicationContext, familyId, location.latitude, location.longitude
             )
-            family.collection("locations").add(point).await()
+            family.collection("locations").add(fields).await()
+            updateAdaptiveCadence(location)
 
             try {
                 GeofenceMonitor(applicationContext, family, currentUid, sharingSession).check(location, timestamp)
@@ -109,6 +117,52 @@ class LocationUploadWorker(
         } catch (exception: Exception) {
 
             Result.retry()
+        }
+    }
+
+    /**
+     * Adaptive cadence: while moving, upload about every 5 minutes; while
+     * stationary, fall back to the periodic 15-minute schedule. Movement is
+     * judged from displacement since the previous fix and the fix speed.
+     * Never fails the upload result.
+     */
+    private fun updateAdaptiveCadence(location: android.location.Location) {
+        try {
+            val nowMs = System.currentTimeMillis()
+            val previous = LocationPreferences.lastFix(applicationContext)
+            var moving = false
+            var displacementMeters = 0f
+            var speedMps = 0f
+            if (previous != null) {
+                val results = FloatArray(1)
+                android.location.Location.distanceBetween(
+                    previous.lat, previous.lng, location.latitude, location.longitude, results
+                )
+                displacementMeters = results[0]
+                val elapsedSeconds = ((nowMs - previous.timeMs).coerceAtLeast(1L)) / 1000f
+                speedMps = if (location.hasSpeed()) location.speed else displacementMeters / elapsedSeconds
+                moving = displacementMeters >= 100f || speedMps >= 1.5f
+            }
+            if (previous == null || previous.moving != moving) {
+                DeviceDiagnostics.record(
+                    applicationContext,
+                    "တည်နေရာ ကြားချိန် — " +
+                        (if (moving) "လှုပ်ရှားနေ (၅ မိနစ်)" else "ရပ်နေ (၁၅ မိနစ်)") +
+                        " · ${displacementMeters.toInt()}m · ${"%.1f".format(speedMps)}m/s"
+                )
+            }
+            LocationPreferences.saveLastFix(
+                applicationContext, location.latitude, location.longitude, nowMs, moving
+            )
+            if (moving) {
+                LocationScheduler.scheduleFollowUp(applicationContext)
+            } else {
+                LocationScheduler.cancelFollowUp(applicationContext)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("GuardianLocation", "Adaptive cadence update failed", error)
         }
     }
 }
