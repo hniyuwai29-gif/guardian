@@ -239,11 +239,16 @@ service cloud.firestore {
 
       match /locations/{locationId} {
 
+        function activeLocationPair() {
+          let family = familyData(familyId);
+          return family.get("active", true) == true && family.childDeviceId != "";
+        }
+
         // Only the authorized parent can read location history.
-        allow read: if isParent(familyId);
+        allow read: if isParent(familyId) && activeLocationPair();
 
         // Only the paired child can upload location points.
-        allow create: if isChild(familyId)
+        allow create: if isChild(familyId) && activeLocationPair()
 
           && request.resource.data.keys().hasOnly([
             "lat",
