@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.boot.OemGuidance
 import com.sunny.guardian.child.polish.PolishScreen
 
 private data class Check(val title: String, val pass: Boolean?, val hint: String, val settings: Intent)
@@ -63,8 +64,11 @@ class SetupCheckActivity : ComponentActivity() {
                 "ဤခွင့်ပြုချက်သည် APK ကို ဖွင့်သည့် ဘရောက်ဇာ သို့မဟုတ် ဖိုင်မန်နေဂျာနှင့် သက်ဆိုင်သည်။ ထိုအက်ပ်၏ အခြေအနေကို စနစ်စာရင်းတွင် စစ်ဆေးပါ။",
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)))
             add(Check("ဘက်ထရီ ချွေတာမှုမှ ကင်းလွတ်ခွင့်", getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
-                "နောက်ခံလုပ်ဆောင်မှုဆိုင်ရာ အခြေအနေ ဖြစ်သည်။ APK ထည့်သွင်းရန် ဤကင်းလွတ်ခွင့် မလိုပါ။",
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)))
+                "ခွင့်ပြုထားပါက ဖုန်း restart ပြီးနောက်တွင်လည်း နောက်ခံတွင် ဆက်လက် အလုပ်လုပ်နိုင်မည်။ မခွင့်ပြုထားပါက စနစ်က app ကို ရပ်ပစ်နိုင်သည်။",
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null))))
+            add(Check("ထုတ်လုပ်သူ၏ နောက်ခံ ခွင့်ပြုချက် — ${OemGuidance.manufacturerLabel()}", null,
+                OemGuidance.steps(),
+                OemGuidance.autostartIntent(this@SetupCheckActivity)))
             permissions(this@SetupCheckActivity).forEach { (name, granted) ->
                 val label = packageManager.getPermissionInfo(name, 0).loadLabel(packageManager)
                 add(Check(label.toString(), granted,
@@ -76,6 +80,16 @@ class SetupCheckActivity : ComponentActivity() {
     private fun openSettings(intent: Intent) {
         try {
             startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            openAppDetails()
+        } catch (_: SecurityException) {
+            openAppDetails()
+        }
+    }
+
+    private fun openAppDetails() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, R.string.setup_settings_error, Toast.LENGTH_LONG).show()
         } catch (_: SecurityException) {

@@ -39,6 +39,7 @@ import kotlinx.coroutines.tasks.await
 class LockCommandService : Service() {
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — LockCommandService")
     }
 
@@ -184,6 +185,7 @@ class LockCommandService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         scope.cancel()
         super.onDestroy()
         DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — LockCommandService")
@@ -192,6 +194,11 @@ class LockCommandService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        /** Step 29 watchdog liveness flag. */
+        @Volatile
+        var isRunning: Boolean = false
+            internal set
+
         internal const val CHANNEL_ID = "guardian_lock_commands"
         private const val NOTIFICATION_ID = 1502
         private const val ACTION_DISMISSED = "com.sunny.guardian.child.LOCK_COMMANDS_DISMISSED"

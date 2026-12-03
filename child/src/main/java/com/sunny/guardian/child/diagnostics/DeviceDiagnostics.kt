@@ -79,6 +79,8 @@ class DiagnosticsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         DeviceDiagnostics.refresh(this)
+        // Step 29: keep the service watchdog armed on every process start.
+        com.sunny.guardian.child.boot.ServiceRestarter.scheduleWatchdog(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: android.app.Activity) = DeviceDiagnostics.refresh(activity)
             override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) {}

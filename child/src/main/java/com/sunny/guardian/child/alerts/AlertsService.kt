@@ -24,6 +24,7 @@ import com.sunny.guardian.core.firebase.FirebaseServices
 class AlertsService : Service() {
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — AlertsService")
     }
 
@@ -152,6 +153,7 @@ class AlertsService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         if (monitoring) {
             unregisterReceiver(packageReceiver)
             unregisterReceiver(batteryReceiver)
@@ -169,6 +171,11 @@ class AlertsService : Service() {
     }
 
     companion object {
+        /** Step 29 watchdog liveness flag. */
+        @Volatile
+        var isRunning: Boolean = false
+            internal set
+
         private const val ACTION_NOTIFICATION_DISMISSED = "com.sunny.guardian.child.ALERTS_DISMISSED"
         private const val CHANNEL_ID = "guardian_alerts"
         private const val NOTIFICATION_ID = 1501
