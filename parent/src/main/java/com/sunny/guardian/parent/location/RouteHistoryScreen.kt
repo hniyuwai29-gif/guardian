@@ -80,9 +80,24 @@ internal fun RouteHistoryScreen(familyId: String, onBack: () -> Unit) {
             }
         }
         val entries = points
+        if (!entries.isNullOrEmpty()) {
+            item {
+                // The day query returns points in descending timestamp order.
+                val first = entries.last().timestamp
+                val last = entries.first().timestamp
+                Text(stringResource(R.string.route_history_count, entries.size))
+                if (first != null && last != null) {
+                    Text(stringResource(R.string.route_history_range,
+                        timeFormat.format(first.toDate()), timeFormat.format(last.toDate())))
+                }
+            }
+        }
         when {
             failed -> item { LocationLoadError(R.string.route_history_error) { attempt++ } }
-            entries == null -> item { CircularProgressIndicator() }
+            entries == null -> item {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.route_history_loading))
+            }
             entries.isEmpty() -> item { Text(stringResource(R.string.route_history_empty)) }
             else -> items(entries) { point ->
                 Card(Modifier.fillMaxWidth()) {

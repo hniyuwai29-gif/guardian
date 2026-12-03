@@ -34,4 +34,7 @@
     <string name="route_history_apply_day">ရွေးရန်</string>
     <string name="route_history_empty">ရွေးထားသောရက်အတွက် တည်နေရာမှတ်တမ်း မရှိပါ။</string>
     <string name="route_history_error">သွားလာမှု မှတ်တမ်း ရယူ၍ မရပါ။</string>
+    <string name="route_history_loading">တည်နေရာ မှတ်တမ်းများကို ရယူနေသည်…</string>
+    <string name="route_history_count">မှတ်တမ်း အရေအတွက် · %1$d</string>
+    <string name="route_history_range">ပထမမှတ်တမ်း · %1$s\nနောက်ဆုံးမှတ်တမ်း · %2$s</string>
 </resources>
