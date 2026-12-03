@@ -337,5 +337,15 @@ class AppBlockingService : AccessibilityService() {
                 .putLong(MANUAL_LOCK_UNTIL, until)
                 .commit()
         }
+
+        /** Parent-requested unlock: clears the manual lock immediately. */
+        internal fun unlockNow(familyId: String): Boolean {
+            val service = connectedService ?: return false
+            if (service.familyId != familyId) return false
+            return service.preferences.edit()
+                .remove(MANUAL_LOCK_FAMILY)
+                .remove(MANUAL_LOCK_UNTIL)
+                .commit()
+        }
     }
 }

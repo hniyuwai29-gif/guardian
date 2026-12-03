@@ -88,7 +88,7 @@ service cloud.firestore {
       }
 
       function validCommandPayload(command) {
-        return (command.type == "lock_now" && !command.keys().hasAny(["payload"]))
+        return (command.type in ["lock_now", "unlock_now"] && !command.keys().hasAny(["payload"]))
           || (command.type == "camera_snapshot"
             && command.payload is map
             && command.payload.keys().hasOnly(["facing"])
@@ -107,14 +107,14 @@ service cloud.firestore {
           && familyData(familyId).childDeviceId != ""
           && request.resource.data.keys().hasOnly(["type", "createdAt", "status", "createdBy", "payload"])
           && validCommandPayload(request.resource.data)
-          && (request.resource.data.type == "lock_now"
+          && (request.resource.data.type in ["lock_now", "unlock_now"]
             || (commandId.matches("[A-Za-z0-9]{20}") && familyData(familyId).get("active", true) == true))
           && request.resource.data.createdAt == request.time
           && request.resource.data.status == "pending"
           && request.resource.data.createdBy == request.auth.uid;
 
         allow update: if isChild(familyId)
-          && (resource.data.type == "lock_now" || isSessionCommand(resource.data.type))
+          && (resource.data.type in ["lock_now", "unlock_now"] || isSessionCommand(resource.data.type))
           && resource.data.status == "pending"
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "completedAt"])
           && request.resource.data.status == "done"
@@ -131,7 +131,7 @@ service cloud.firestore {
         allow get: if isParent(familyId);
 
         allow create: if isChild(familyId)
-          && ((get(commandPath()).data.type == "lock_now"
+          && ((get(commandPath()).data.type in ["lock_now", "unlock_now"]
               && request.resource.data.keys().hasOnly(["completedAt"]))
             || (isSessionCommand(get(commandPath()).data.type)
               && request.resource.data.keys().hasOnly(["completedAt", "outcome"])

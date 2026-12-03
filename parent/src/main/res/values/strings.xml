@@ -11,6 +11,10 @@
     <string name="lock_now_sent">လော့ခ်ချရန် အမိန့် ပို့ပြီးပါပြီ</string>
     <string name="lock_now_child_unavailable">ကလေးဖုန်းကို ချိတ်ဆက်ပြီး Guardian အက်ပ်ကို ဖွင့်ပါ</string>
     <string name="lock_now_failed">လော့ခ်ချရန် အမိန့် မပို့နိုင်ပါ</string>
+    <string name="unlock_now">လော့ခ် ဖြေရန်</string>
+    <string name="unlock_now_pending">ကလေးဖုန်း လော့ခ်ဖြေမည်ကို စောင့်နေပါသည်</string>
+    <string name="unlock_now_done">ကလေးဖုန်း လော့ခ် ဖြေပြီးပါပြီ</string>
+    <string name="unlock_now_failed">လော့ခ်ဖြေရန် အမိန့် မပို့နိုင်ပါ</string>
     <string name="audio_tab">အသံ</string>
     <string name="audio_title">မိုက်ခရိုဖုန်းမှ တိုက်ရိုက်နားထောင်ရန်</string>
     <string name="audio_description">ကလေး၏ဖုန်းတွင် တောင်းဆိုချက်ကို အတည်ပြုပြီးမှ အသံကြားရပါမည်။ မိဘ သို့မဟုတ် ကလေးက ရပ်တန့်သည်အထိ နားထောင်နိုင်ပါသည်။</string>
