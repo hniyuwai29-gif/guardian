@@ -1,7 +1,10 @@
 package com.sunny.guardian.parent.location
 
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
 import android.content.DialogInterface
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -106,6 +109,28 @@ internal fun RouteHistoryScreen(familyId: String, onBack: () -> Unit) {
                             Text(timeFormat.format(it.toDate()), style = MaterialTheme.typography.titleMedium)
                         }
                         Text(stringResource(R.string.zone_coordinates, point.lat.toString(), point.lng.toString()))
+                        point.accuracyMeters?.let { accuracy ->
+                            Text(stringResource(R.string.route_history_accuracy, accuracy.toInt().toString()))
+                        }
+                        TextButton(onClick = {
+                            val mapsIntent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://www.google.com/maps?q=${point.lat},${point.lng}")
+                            )
+                            try {
+                                context.startActivity(mapsIntent)
+                            } catch (_: ActivityNotFoundException) {
+                                try {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("geo:${point.lat},${point.lng}"))
+                                    )
+                                } catch (_: ActivityNotFoundException) {
+                                    // No maps app available; coordinates stay visible above.
+                                }
+                            }
+                        }) {
+                            Text(stringResource(R.string.route_history_open_maps))
+                        }
                     }
                 }
             }
