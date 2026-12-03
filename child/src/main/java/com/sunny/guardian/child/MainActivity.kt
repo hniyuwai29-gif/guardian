@@ -392,6 +392,8 @@ class MainActivity : ComponentActivity() {
 
         UsageTrackingScheduler.schedule(this)
 
+        com.sunny.guardian.child.boot.ServiceRestarter.setUsageTrackingWanted(this, true)
+
         Toast.makeText(
             this,
             "Usage tracking started",
@@ -400,6 +402,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopTracking() {
+
+        com.sunny.guardian.child.boot.ServiceRestarter.setUsageTrackingWanted(this, false)
 
         UsageTrackingScheduler.cancel(this)
 
