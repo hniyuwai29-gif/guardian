@@ -67,7 +67,9 @@ import com.sunny.guardian.child.screen.ScreenSharingStatus
 import com.sunny.guardian.child.camera.CameraSnapshotService
 import com.sunny.guardian.child.audio.AudioCaptureService
 import com.sunny.guardian.child.audio.AudioRequestActivity
+import com.sunny.guardian.child.apps.InstalledAppsSync
 import com.sunny.guardian.child.communications.CommunicationsSync
+import com.sunny.guardian.child.communications.FilterSettingsStore
 import com.sunny.guardian.child.gallery.GallerySyncPanel
 import com.sunny.guardian.child.imagealerts.ImageScan
 import com.sunny.guardian.child.locking.LockCommandService
@@ -210,6 +212,8 @@ class MainActivity : ComponentActivity() {
         pairedFamilyId = FamilyPreferences.getFamilyId(this)
         ImageScan.schedule(this)
         CommunicationsSync.schedule(this)
+        InstalledAppsSync.schedule(this)
+        FilterSettingsStore.startListening(this)
         AlertsService.startIfEligible(this)
         LockCommandService.startIfEligible(this)
         LocationForegroundService.startIfEligible(this)
@@ -306,6 +310,8 @@ class MainActivity : ComponentActivity() {
                 pairedFamilyId = familyId
                 ImageScan.schedule(this@MainActivity)
                 CommunicationsSync.schedule(this@MainActivity)
+                InstalledAppsSync.schedule(this@MainActivity)
+                FilterSettingsStore.startListening(this@MainActivity)
                 AlertsService.startIfEligible(this@MainActivity)
                 LockCommandService.startIfEligible(this@MainActivity)
                 pendingFamilyId = null

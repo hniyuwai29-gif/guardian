@@ -11,6 +11,8 @@ import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Query
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.models.UsageReport
+import com.sunny.guardian.parent.usage.UsageReportRepository
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
@@ -46,6 +48,43 @@ internal fun TodayEvents(family: String) {
     alert?.let { Text("နောက်ဆုံး သတိပေးချက် · " + stringResource(it)) }
 }
 
+internal fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_000_000_000L -> "%.2f GB".format(bytes / 1_000_000_000.0)
+    bytes >= 1_000_000L -> "%.1f MB".format(bytes / 1_000_000.0)
+    bytes >= 1_000L -> "%.1f KB".format(bytes / 1_000.0)
+    else -> "$bytes B"
+}
+
+/**
+ * Today's per-app mobile-data totals from the child's usage reports.
+ * Shows the honest unavailable state when no report carries measured
+ * mobileBytes (older child build or usage access not granted).
+ */
+@Composable
+internal fun MobileDataToday(family: String) {
+    var reports by remember(family) { mutableStateOf<List<UsageReport>?>(null) }
+    var failed by remember(family) { mutableStateOf(false) }
+    LaunchedEffect(family) {
+        try {
+            reports = UsageReportRepository().getTodayUsage(family)
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true }
+    }
+    val measured = reports?.filter { it.mobileBytes != null }
+    when {
+        failed -> Text("အက်ပ်အလိုက် မိုဘိုင်းဒေတာ · မရရှိသေးပါ")
+        reports == null -> Text("အက်ပ်အလိုက် မိုဘိုင်းဒေတာ · ရယူနေသည်…")
+        measured.isNullOrEmpty() -> Text("အက်ပ်အလိုက် မိုဘိုင်းဒေတာ · —")
+        else -> {
+            val total = measured.sumOf { it.mobileBytes ?: 0L }
+            Text("ယနေ့ မိုဘိုင်းဒေတာ · " + formatBytes(total))
+            measured.sortedByDescending { it.mobileBytes ?: 0L }
+                .filter { (it.mobileBytes ?: 0L) > 0L }
+                .take(3)
+                .forEach { Text("${it.appPackage} · ${formatBytes(it.mobileBytes ?: 0L)}") }
+        }
+    }
+}
+
 private suspend fun weekReports(family: String, today: LocalDate): List<DocumentSnapshot> =
     FirebaseServices.firestore.collection("families").document(family).collection("usageReports")
         .whereGreaterThanOrEqualTo("date", today.minusDays(6).toString())
@@ -76,6 +115,10 @@ internal fun WeeklyReport(family: String) {
                             val apps = records.groupBy { it.getString("appPackage").orEmpty() }
                                 .mapValues { (_, rows) -> rows.sumOf { it.getLong("minutesUsed") ?: 0L } }
                             Text(formatUsage(apps.values.sum().toInt()), style = MaterialTheme.typography.headlineSmall)
+                            val mobileTotal = records.mapNotNull { it.getLong("mobileBytes") }.sum()
+                            if (records.any { it.contains("mobileBytes") }) {
+                                Text("မိုဘိုင်းဒေတာ · " + formatBytes(mobileTotal))
+                            }
                             apps.entries.sortedByDescending { it.value }.take(5).forEach {
                                 Text("${it.key} · ${formatUsage(it.value.toInt())}")
                             }

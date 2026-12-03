@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -57,9 +60,96 @@ fun CommunicationsScreen(familyId: String) {
             Text(if (showSms) "စာတို စကားလုံးများ ပြင်ဆင်ရန်" else "ဖုန်းနံပါတ် စစ်ထုတ်မှု ပြင်ဆင်ရန်")
         }
         if (edit) FilterEditor(familyId, showSms) { edit = false }
-        CommunicationsHistory(familyId, showSms)
+        if (showSms) SmsKeywordAlerts(familyId)
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+            CommunicationsHistory(familyId, showSms)
+        }
     }
 }
+
+@Composable
+private fun SmsKeywordAlerts(familyId: String) {
+    var entries by remember(familyId) { mutableStateOf<List<KeywordAlert>?>(null) }
+    var failed by remember(familyId) { mutableStateOf(false) }
+
+    DisposableEffect(familyId) {
+        val subscription = try {
+            FirebaseServices.firestore.collection("families").document(familyId)
+                .collection("smsAlerts")
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .limit(50)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null) {
+                        failed = true
+                    } else {
+                        failed = false
+                        entries = snapshot.documents.mapNotNull { document ->
+                            val timestamp = document.getTimestamp("timestamp") ?: return@mapNotNull null
+                            KeywordAlert(
+                                id = document.id,
+                                address = document.getString("address").orEmpty(),
+                                keyword = document.getString("keyword").orEmpty(),
+                                snippet = document.getString("snippet").orEmpty(),
+                                timestamp = timestamp.toDate()
+                            )
+                        }
+                    }
+                }
+        } catch (_: IllegalStateException) {
+            failed = true
+            null
+        }
+        onDispose { subscription?.remove() }
+    }
+
+    val alerts = entries
+    if (failed) {
+        Text(
+            stringResource(R.string.communications_keyword_alerts_error),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        return
+    }
+    if (alerts.isNullOrEmpty()) return
+
+    val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.communications_keyword_alerts),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 320.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+        alerts.forEach { alert ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        alert.address.ifBlank { stringResource(R.string.communications_unknown_address) },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(stringResource(R.string.communications_keyword, alert.keyword))
+                    if (alert.snippet.isNotBlank()) Text(alert.snippet)
+                    Text(dateFormat.format(alert.timestamp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        }
+    }
+}
+
+private data class KeywordAlert(
+    val id: String,
+    val address: String,
+    val keyword: String,
+    val snippet: String,
+    val timestamp: Date
+)
 
 @Composable
 private fun CommunicationsHistory(familyId: String, showSms: Boolean) {

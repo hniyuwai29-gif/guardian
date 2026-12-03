@@ -38,5 +38,12 @@ internal fun accessGrants(family: String, uid: String): Flow<AccessGrants> {
                 })
             }
     }
-    return combine(allowed, zone, approvals, ::AccessGrants)
+    val pending = watch<Set<String>> { emit, fail ->
+        root.collection("pendingApps").addSnapshotListener { snapshot, error ->
+            if (error != null) fail(error) else emit(snapshot?.documents.orEmpty().map { it.id }.toSet())
+        }
+    }
+    return combine(allowed, zone, approvals, pending) { allowedApps, zoneId, approved, pendingApps ->
+        AccessGrants(allowedApps, zoneId, approved, pendingApps)
+    }
 }

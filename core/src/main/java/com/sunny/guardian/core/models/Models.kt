@@ -59,7 +59,14 @@ data class UsageReport(
 
     @get:PropertyName("minutesUsed")
     @set:PropertyName("minutesUsed")
-    var minutesUsed: Int = 0
+    var minutesUsed: Int = 0,
+
+    // Daily mobile-data bytes for this app. Null when the child could
+    // not measure it (older child build or usage access missing), so
+    // the parent can show an honest unavailable state instead of 0.
+    @get:PropertyName("mobileBytes")
+    @set:PropertyName("mobileBytes")
+    var mobileBytes: Long? = null
 )
 
 /**
@@ -83,7 +90,12 @@ data class LocationPoint(
 
     @get:PropertyName("accuracyMeters")
     @set:PropertyName("accuracyMeters")
-    var accuracyMeters: Double? = null
+    var accuracyMeters: Double? = null,
+
+    // Ground speed in metres per second when the fix carried one.
+    @get:PropertyName("speedMps")
+    @set:PropertyName("speedMps")
+    var speedMps: Double? = null
 )
 
 /**

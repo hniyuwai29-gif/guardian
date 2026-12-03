@@ -7,7 +7,10 @@ internal data class Approval(val at: Long, val minutes: Long, val app: String?)
 internal data class AccessGrants(
     val allowed: Set<String> = emptySet(),
     val downtimeZone: String = "",
-    val approvals: List<Approval> = emptyList()
+    val approvals: List<Approval> = emptyList(),
+    // Newly installed apps waiting for the parent to allow them
+    // (Step 36b auto-block). Blocked until the parent removes them.
+    val pending: Set<String> = emptySet()
 ) {
     fun bonus(now: ZonedDateTime): Long {
         val midnight = now.toLocalDate().atStartOfDay(now.zone).toInstant().toEpochMilli()

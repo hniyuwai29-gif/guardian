@@ -35,12 +35,16 @@ internal fun FilterEditor(family: String, sms: Boolean, dismiss: () -> Unit) {
         title = { Text(if (sms) "စာတို စကားလုံးများ" else "ဖုန်းနံပါတ် စစ်ထုတ်မှု") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("ဤဆက်တင်များကို ကလေးဖုန်းက နောက်အပ်ဒိတ်တွင် အသုံးပြုမည်။")
+                Text(if (sms) "ကလေးဖုန်းသည် အဝင် SMS များတွင် ဤစကားလုံးများကို ရှာပြီး ကိုက်ညီပါက သတိပေးချက် ပို့ပါမည်။"
+                    else "ကလေးဖုန်းသည် ဤစာရင်းအတိုင်း အဝင်ခေါ်ဆိုမှုများကို စစ်ထုတ်ပါမည်။ ကလေးဖုန်းတွင် ခေါ်ဆိုမှု စစ်ဆေးခွင့် ဖွင့်ထားရန် လိုအပ်သည်။")
                 if (!sms) for ((value, label) in listOf("off" to "ပိတ်ထားရန်", "blacklist" to "ပိတ်မည့်စာရင်း", "whitelist" to "ခွင့်ပြုမည့်စာရင်း")) {
                     FilterChip(mode == value, { mode = value }, { Text(label) }, enabled = original != null && !busy)
                 }
                 OutlinedTextField(value = lines, onValueChange = { lines = it }, enabled = original != null && !busy,
                     label = { Text(if (sms) "တစ်ကြောင်းလျှင် စကားလုံးတစ်လုံး" else "တစ်ကြောင်းလျှင် နံပါတ်တစ်ခု") })
+                if (!sms && mode == "whitelist" && lines.lines().none { it.isNotBlank() }) {
+                    Text("ခွင့်ပြုမည့်စာရင်း ဗလာဖြစ်နေပါက မည်သည့်ခေါ်ဆိုမှုကိုမျှ မပိတ်ပါ။ နံပါတ်များ ထည့်ပါ။")
+                }
                 if (error.isNotBlank()) Text(error)
             }
         },

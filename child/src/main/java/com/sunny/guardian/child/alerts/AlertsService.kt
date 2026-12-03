@@ -18,8 +18,16 @@ import androidx.core.content.ContextCompat
 import com.google.firebase.Timestamp
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
+import com.sunny.guardian.child.apps.InstalledAppsSync
+import com.sunny.guardian.child.communications.FilterSettingsStore
 import com.sunny.guardian.child.polish.TransparencyActivity
 import com.sunny.guardian.core.firebase.FirebaseServices
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class AlertsService : Service() {
     override fun onCreate() {
@@ -32,6 +40,7 @@ class AlertsService : Service() {
     private val episodes by lazy { getSharedPreferences("guardian_alert_episodes", MODE_PRIVATE) }
     private val appNames = mutableMapOf<String, String>()
     private var monitoring = false
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -79,10 +88,12 @@ class AlertsService : Service() {
                         appPackage
                     }
                     appNames[appPackage] = appName
+                    syncInstalledApps { InstalledAppsSync.onPackageAdded(context, appPackage, replacing) }
                     if (replacing) return
                     type = "app_installed"
                 }
                 Intent.ACTION_PACKAGE_REMOVED -> {
+                    if (!replacing) syncInstalledApps { InstalledAppsSync.onPackageRemoved(context, appPackage) }
                     if (replacing) return
                     appName = appNames.remove(appPackage) ?: appPackage
                     type = "app_removed"
@@ -149,11 +160,27 @@ class AlertsService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         monitoring = true
+        InstalledAppsSync.schedule(this)
+        FilterSettingsStore.startListening(this)
         return START_STICKY
+    }
+
+    private fun syncInstalledApps(action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // The periodic InstalledAppsSyncWorker reconciles the list.
+                Log.w(TAG, "Could not sync installed apps", error)
+            }
+        }
     }
 
     override fun onDestroy() {
         isRunning = false
+        scope.cancel()
         if (monitoring) {
             unregisterReceiver(packageReceiver)
             unregisterReceiver(batteryReceiver)

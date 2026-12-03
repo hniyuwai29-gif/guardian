@@ -40,6 +40,7 @@ class TransparencyActivity : ComponentActivity() {
                 Text(stringResource(R.string.transparency_intro))
                 PolishCard(R.string.transparency_usage_title) {
                     Text(stringResource(R.string.transparency_usage))
+                    Text(stringResource(R.string.transparency_mobile_data))
                 }
                 PolishCard(R.string.setup_location) {
                     Text(stringResource(R.string.transparency_location))
@@ -64,6 +65,17 @@ class TransparencyActivity : ComponentActivity() {
                 }
                 PolishCard(R.string.communications_title) {
                     Text(stringResource(R.string.communications_transparency))
+                    TextButton(onClick = {
+                        startActivity(Intent(this@TransparencyActivity, ChildSetupActivity::class.java))
+                    }) {
+                        Text(stringResource(R.string.setup_title))
+                    }
+                }
+                PolishCard(R.string.parity_title) {
+                    Text(stringResource(R.string.transparency_installed_apps))
+                    Text(stringResource(R.string.transparency_call_filter))
+                    Text(stringResource(R.string.transparency_sms_keywords))
+                    Text(stringResource(R.string.transparency_driving))
                     TextButton(onClick = {
                         startActivity(Intent(this@TransparencyActivity, ChildSetupActivity::class.java))
                     }) {
