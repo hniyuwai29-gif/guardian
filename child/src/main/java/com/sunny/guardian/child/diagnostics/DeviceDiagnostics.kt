@@ -11,6 +11,7 @@ import java.io.File
 import java.time.Instant
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -80,6 +81,9 @@ class DiagnosticsApplication : Application() {
         super.onCreate()
         DeviceDiagnostics.refresh(this)
         Heartbeat.arm(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            UpdateChecker.checkNow(this@DiagnosticsApplication)
+        }
         // Step 29: keep the service watchdog armed on every process start.
         com.sunny.guardian.child.boot.ServiceRestarter.scheduleWatchdog(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

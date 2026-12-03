@@ -328,6 +328,7 @@ fun UsageDashboardScreen(
     ) {
 
         ChildStatusCard(familyId)
+        UpdateCard(familyId)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
