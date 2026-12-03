@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.webfilter
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -27,6 +28,11 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class WebFilterVpnService : VpnService() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — WebFilterVpnService")
+    }
+
     private var tunnel: ParcelFileDescriptor? = null
     private var reader: Thread? = null
     private val upstream = ThreadPoolExecutor(
@@ -199,6 +205,7 @@ class WebFilterVpnService : VpnService() {
         tunnel = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — WebFilterVpnService")
     }
 
     companion object {

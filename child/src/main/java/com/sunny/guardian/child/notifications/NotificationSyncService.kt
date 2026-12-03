@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.notifications
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -33,6 +34,11 @@ import com.sunny.guardian.core.firebase.SocialDetectionSettings
 import java.util.Date
 
 class NotificationSyncService : NotificationListenerService() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — NotificationSyncService")
+    }
+
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val preferences by lazy { FamilyPreferences.preferences(this) }
     private var auth: FirebaseAuth? = null
@@ -77,6 +83,7 @@ class NotificationSyncService : NotificationListenerService() {
     override fun onDestroy() {
         stopSync()
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — NotificationSyncService")
     }
 
     private fun stopSync() {

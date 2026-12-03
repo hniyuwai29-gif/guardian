@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.locking
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.content.Context
 import android.util.Log
 import com.google.firebase.Timestamp
@@ -103,7 +104,10 @@ internal class SessionCommandHandler(
                             transaction.acknowledge(family, command.reference, outcome)
                             true
                         }.await()
-                        if (finished) break
+                        if (finished) {
+                            DeviceDiagnostics.record(context, "တောင်းဆိုမှုအမိန့် ကိုင်တွယ်ပြီးဆုံး")
+                            break
+                        }
                         if (!prompted && !expired) {
                             prompted = true
                             when (type) {
@@ -116,6 +120,7 @@ internal class SessionCommandHandler(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
+                        DeviceDiagnostics.record(context, "အမှား — တောင်းဆိုမှု အခြေအနေ စစ်ဆေး၍ မရပါ")
                         Log.w("GuardianSessions", "Could not check session command", error)
                         delay(2_000)
                     }

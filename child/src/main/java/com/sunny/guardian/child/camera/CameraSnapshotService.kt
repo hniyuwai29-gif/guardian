@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.camera
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -39,6 +40,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class CameraSnapshotService : LifecycleService() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — CameraSnapshotService")
+    }
+
     private var busy = false
     private var provider: ProcessCameraProvider? = null
     private var capture: ImageCapture? = null
@@ -205,6 +211,7 @@ class CameraSnapshotService : LifecycleService() {
         pending?.let { CameraSnapshots.request(it.familyId, it.photoId).update("status", "failed") }
         if (mutableStatus.value == R.string.camera_active) mutableStatus.value = R.string.camera_inactive
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — CameraSnapshotService")
     }
 
     companion object {

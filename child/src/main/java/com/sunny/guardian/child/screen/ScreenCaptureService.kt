@@ -1,5 +1,6 @@
 package com.sunny.guardian.child.screen
 
+import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import android.app.Activity
 import android.app.PendingIntent
 import android.app.Service
@@ -43,6 +44,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 class ScreenCaptureService : Service() {
+    override fun onCreate() {
+        super.onCreate()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု စတင် — ScreenCaptureService")
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var request: ScreenRequest? = null
     private var listener: ListenerRegistration? = null
@@ -274,6 +280,7 @@ class ScreenCaptureService : Service() {
             }
         }
         super.onDestroy()
+        DeviceDiagnostics.record(this, "ဝန်ဆောင်မှု ရပ်ဆိုင်း — ScreenCaptureService")
     }
 
     private suspend fun deleteFrames(frames: List<String>) {
