@@ -82,6 +82,7 @@ class LocationUploadWorker(
             }
 
             val timestamp = Timestamp.now()
+            val speedMps = effectiveSpeedMps(location)
             val fields = mutableMapOf<String, Any>(
                 "lat" to location.latitude,
                 "lng" to location.longitude,
@@ -90,11 +91,14 @@ class LocationUploadWorker(
             if (location.hasAccuracy()) {
                 fields["accuracyMeters"] = location.accuracy.toDouble()
             }
+            if (speedMps != null && speedMps <= 100.0) {
+                fields["speedMps"] = speedMps
+            }
             LocationPreferences.saveSosLocation(
                 applicationContext, familyId, location.latitude, location.longitude
             )
             family.collection("locations").add(fields).await()
-            updateAdaptiveCadence(location)
+            updateAdaptiveCadence(location, speedMps)
 
             try {
                 GeofenceMonitor(applicationContext, family, currentUid, sharingSession).check(location, timestamp)
@@ -103,6 +107,17 @@ class LocationUploadWorker(
             } catch (error: Exception) {
                 // Preserve the normal upload cadence. Pending events are replayed on the next fix.
                 Log.w("GuardianLocation", "Could not check safe zones", error)
+            }
+            try {
+                DrivingDetector.onFix(
+                    applicationContext, family, speedMps,
+                    if (location.hasAccuracy()) location.accuracy else null,
+                    location.latitude, location.longitude, timestamp
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("GuardianLocation", "Could not check driving state", error)
             }
             Result.success()
 
@@ -126,7 +141,26 @@ class LocationUploadWorker(
      * judged from displacement since the previous fix and the fix speed.
      * Never fails the upload result.
      */
-    private fun updateAdaptiveCadence(location: android.location.Location) {
+    /**
+     * Speed for this fix: the GPS-reported speed when present, otherwise
+     * displacement since the previous fix divided by elapsed time.
+     * Null when neither is available (first fix without GPS speed).
+     */
+    private fun effectiveSpeedMps(location: android.location.Location): Double? {
+        if (location.hasSpeed() && location.speed.isFinite() && location.speed >= 0f) {
+            return location.speed.toDouble()
+        }
+        val previous = LocationPreferences.lastFix(applicationContext) ?: return null
+        val results = FloatArray(1)
+        android.location.Location.distanceBetween(
+            previous.lat, previous.lng, location.latitude, location.longitude, results
+        )
+        val elapsedSeconds = (System.currentTimeMillis() - previous.timeMs) / 1000.0
+        if (elapsedSeconds <= 0.0) return null
+        return results[0] / elapsedSeconds
+    }
+
+    private fun updateAdaptiveCadence(location: android.location.Location, effectiveSpeedMps: Double?) {
         try {
             val nowMs = System.currentTimeMillis()
             val previous = LocationPreferences.lastFix(applicationContext)
@@ -139,8 +173,7 @@ class LocationUploadWorker(
                     previous.lat, previous.lng, location.latitude, location.longitude, results
                 )
                 displacementMeters = results[0]
-                val elapsedSeconds = ((nowMs - previous.timeMs).coerceAtLeast(1L)) / 1000f
-                speedMps = if (location.hasSpeed()) location.speed else displacementMeters / elapsedSeconds
+                speedMps = (effectiveSpeedMps ?: 0.0).toFloat()
                 moving = displacementMeters >= 100f || speedMps >= 1.5f
             }
             if (previous == null || previous.moving != moving) {

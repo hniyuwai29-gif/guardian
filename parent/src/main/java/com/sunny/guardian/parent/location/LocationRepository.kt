@@ -14,6 +14,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
+data class DrivingAlert(
+    val id: String,
+    val timestamp: Date,
+    val speedMps: Double,
+    val lat: Double,
+    val lng: Double
+)
+
 class LocationRepository {
 
     private val firestore: FirebaseFirestore by lazy {
@@ -83,6 +91,23 @@ class LocationRepository {
             .await()
             .toObjects(LocationPoint::class.java)
     }
+
+    suspend fun getDrivingAlerts(familyId: String): List<DrivingAlert> =
+        familyDocument(familyId).collection("drivingAlerts")
+            .orderBy("timestamp", Query.Direction.DESCENDING)
+            .limit(20)
+            .get(Source.SERVER)
+            .await()
+            .documents.mapNotNull { document ->
+                val timestamp = document.getTimestamp("timestamp") ?: return@mapNotNull null
+                DrivingAlert(
+                    id = document.id,
+                    timestamp = timestamp.toDate(),
+                    speedMps = document.getDouble("speedMps") ?: return@mapNotNull null,
+                    lat = document.getDouble("lat") ?: 0.0,
+                    lng = document.getDouble("lng") ?: 0.0
+                )
+            }
 
     fun safeZones(familyId: String) = familyDocument(familyId).collection("safeZones")
 

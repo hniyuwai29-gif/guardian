@@ -39,12 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.PairingRepository
 import com.sunny.guardian.core.firebase.RuleRepository
 import com.sunny.guardian.parent.FamilyPreferences
 import com.sunny.guardian.parent.usage.UsageReportRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 private val packageNamePattern = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+")
 
@@ -82,6 +84,10 @@ private fun BlockedAppsScreen(familyId: String) {
     var draftApps by rememberSaveable(familyId) { mutableStateOf<ArrayList<String>?>(null) }
     val selectedApps = draftApps?.toSet().orEmpty()
     var reportedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var installedApps by remember { mutableStateOf<Map<String, String>?>(null) }
+    var installedFailed by remember { mutableStateOf(false) }
+    var pendingApps by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var pendingBusy by remember { mutableStateOf<Set<String>>(emptySet()) }
     var today by remember { mutableStateOf(emptyMap<String, Int>()) }
     var schedules by remember { mutableStateOf<Map<String, AppSchedule>?>(null) }
     var schedulesFailed by remember { mutableStateOf(false) }
@@ -118,6 +124,22 @@ private fun BlockedAppsScreen(familyId: String) {
             throw exception
         } catch (_: Exception) {
             reportsFailed = true
+        }
+    }
+
+    LaunchedEffect(familyId, savedApps != null, loadAttempt) {
+        if (savedApps == null) return@LaunchedEffect
+        installedFailed = false
+        try {
+            val family = FirebaseServices.firestore.collection("families").document(familyId)
+            installedApps = family.collection("installedApps").get().await().documents
+                .associate { it.id to (it.getString("label") ?: it.id) }
+            pendingApps = family.collection("pendingApps").get().await().documents
+                .associate { it.id to (it.getString("label") ?: it.id) }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            installedFailed = true
         }
     }
 
@@ -208,8 +230,74 @@ private fun BlockedAppsScreen(familyId: String) {
                         TextButton(onClick = { loadAttempt++ }) { Text("ထပ်ကြိုးစားမည်") }
                     }
                 }
+                if (installedFailed) {
+                    item {
+                        Text("ထည့်သွင်းထားသော အက်ပ်စာရင်းကို ဖတ်၍ မရပါ။")
+                        TextButton(onClick = { loadAttempt++ }) { Text("ထပ်ကြိုးစားမည်") }
+                    }
+                } else if (installedApps != null) {
+                    item {
+                        Text("ကလေးဖုန်းတွင် ထည့်သွင်းထားသော အက်ပ် ${installedApps!!.size} ခု")
+                    }
+                }
+                if (pendingApps.isNotEmpty()) {
+                    item {
+                        Text("အက်ပ်အသစ်များ — ခွင့်ပြုရန် စောင့်နေသည်", style = MaterialTheme.typography.titleMedium)
+                        Text("ခွင့်မပြုမချင်း ဤအက်ပ်များကို သုံးခွင့်မရပါ။")
+                    }
+                    items(pendingApps.keys.sorted(), key = { "pending:$it" }) { app ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(pendingApps[app].orEmpty(), style = MaterialTheme.typography.titleMedium)
+                                Text(app, style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(enabled = app !in pendingBusy, onClick = {
+                                        pendingBusy = pendingBusy + app
+                                        scope.launch {
+                                            try {
+                                                FirebaseServices.firestore.collection("families").document(familyId)
+                                                    .collection("pendingApps").document(app).delete().await()
+                                                pendingApps = pendingApps - app
+                                                saveMessage = "ခွင့်ပြုပြီးပါပြီ။"
+                                            } catch (exception: CancellationException) {
+                                                throw exception
+                                            } catch (_: Exception) {
+                                                saveMessage = "ခွင့်ပြု၍ မရပါ။ ထပ်ကြိုးစားပါ။"
+                                            } finally {
+                                                pendingBusy = pendingBusy - app
+                                            }
+                                        }
+                                    }) { Text("ခွင့်ပြုရန်") }
+                                    TextButton(enabled = app !in pendingBusy, onClick = {
+                                        pendingBusy = pendingBusy + app
+                                        scope.launch {
+                                            try {
+                                                val blocked = (savedApps.orEmpty() + app).sorted()
+                                                RuleRepository().updateBlockedApps(familyId, blocked)
+                                                savedApps = blocked.toSet()
+                                                draftApps = ArrayList(selectedApps + app)
+                                                FirebaseServices.firestore.collection("families").document(familyId)
+                                                    .collection("pendingApps").document(app).delete().await()
+                                                pendingApps = pendingApps - app
+                                                saveMessage = "ပိတ်ဆို့ထားပြီးပါပြီ။"
+                                            } catch (exception: CancellationException) {
+                                                throw exception
+                                            } catch (_: Exception) {
+                                                saveMessage = "ပိတ်ဆို့၍ မရပါ။ ထပ်ကြိုးစားပါ။"
+                                            } finally {
+                                                pendingBusy = pendingBusy - app
+                                            }
+                                        }
+                                    }) { Text("ပိတ်ထားရန်") }
+                                }
+                            }
+                        }
+                    }
+                }
 
-                val apps = (reportedApps + today.keys + savedApps.orEmpty() + selectedApps + (schedules.orEmpty().keys - SHARED_GAMES)).sorted()
+                val labels = installedApps.orEmpty()
+                val apps = (labels.keys + reportedApps + today.keys + savedApps.orEmpty() + selectedApps + (schedules.orEmpty().keys - SHARED_GAMES))
+                    .sortedWith(compareBy({ (labels[it] ?: it).lowercase() }, { it }))
                 items(apps, key = { it }) { app ->
                     val checked = app in selectedApps
                     Row(
@@ -226,7 +314,12 @@ private fun BlockedAppsScreen(familyId: String) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null, enabled = canEdit)
-                        Text(app)
+                        Column {
+                            Text(labels[app] ?: app)
+                            if (labels[app] != null && labels[app] != app) {
+                                Text(app, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                     val limit = schedules?.get(app)?.dailyLimitMinutes ?: 0
                     val limitText = if (limit == 0) "မကန့်သတ်ပါ" else "$limit မိနစ်"

@@ -34,6 +34,10 @@ import com.sunny.guardian.parent.screen.ScreenView
 import com.sunny.guardian.parent.social.SocialAlertsScreen
 import com.sunny.guardian.parent.sos.*
 import com.sunny.guardian.parent.webfilter.WebFilterScreen
+import com.sunny.guardian.core.firebase.FirebaseServices
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 internal val guardianColors = lightColorScheme(primary = Color(0xff2e5bff), background = Color(0xfff4f6fa),
     surface = Color.White, primaryContainer = Color(0xffe7edff), secondaryContainer = Color(0xffdce6ff))
@@ -134,7 +138,7 @@ private fun DeviceCards(family: String, minutes: Int?, loading: Boolean, open: (
             style = MaterialTheme.typography.headlineMedium)
         TodayEvents(family)
         Entry(Page.Week.label, Page.Week.icon) { open(Page.Week) }
-        Text("အက်ပ်အလိုက် မိုဘိုင်းဒေတာ · —")
+        MobileDataToday(family)
     }
     Section("အမြန် လုပ်ဆောင်ချက်များ") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,9 +172,7 @@ private fun DeviceCards(family: String, minutes: Int?, loading: Boolean, open: (
         }
         Entry("အက်ပ် စီမံခန့်ခွဲမှု", Icons.Default.Apps, apps)
         Entry("ထည့်သွင်းထားသော အက်ပ်များ", Icons.Default.List, apps)
-        ListItem(headlineContent = { Text("အက်ပ်အသစ်များ အလိုအလျောက် ပိတ်ရန်") },
-            supportingContent = { Text("နောက်အပ်ဒိတ်တွင် ရရှိမည်") },
-            trailingContent = { Switch(false, null, enabled = false) })
+        AutoBlockToggle(family)
     }
     Section("လုံခြုံစွာ ဝဘ်အသုံးပြုရန်") {
         Entry("ဝဘ်ဆိုက် ကန့်သတ်ချက်များ", Page.Web.icon) { open(Page.Web) }
@@ -208,4 +210,59 @@ private fun Entry(title: String, icon: ImageVector, click: () -> Unit) {
         Text(title, Modifier.weight(1f))
         Icon(Icons.Default.ChevronRight, null, tint = Color.Gray)
     }
+}
+
+@Composable
+private fun AutoBlockToggle(family: String) {
+    var enabled by remember(family) { mutableStateOf<Boolean?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(family) {
+        val registration = FirebaseServices.firestore.collection("families").document(family)
+            .collection("settings").document("autoBlockNewApps")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    failed = true
+                } else {
+                    failed = false
+                    enabled = snapshot?.getBoolean("enabled") ?: false
+                }
+            }
+        onDispose { registration.remove() }
+    }
+    ListItem(
+        headlineContent = { Text("အက်ပ်အသစ်များ အလိုအလျောက် ပိတ်ရန်") },
+        supportingContent = {
+            Text(
+                when {
+                    failed -> "ဆက်တင် ဖတ်မရပါ"
+                    enabled == null -> "ရယူနေသည်…"
+                    else -> "ဖွင့်ထားပါက အက်ပ်အသစ်များကို ခွင့်မပြုမချင်း ပိတ်ထားမည်"
+                }
+            )
+        },
+        trailingContent = {
+            Switch(
+                checked = enabled == true,
+                enabled = enabled != null && !busy,
+                onCheckedChange = { wanted ->
+                    busy = true
+                    scope.launch {
+                        try {
+                            FirebaseServices.firestore.collection("families").document(family)
+                                .collection("settings").document("autoBlockNewApps")
+                                .set(mapOf("enabled" to wanted)).await()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            failed = true
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            )
+        }
+    )
 }

@@ -5,7 +5,7 @@
     <string name="setup_communications_calls">ဖုန်းခေါ်ဆိုမှုမှတ်တမ်း</string>
     <string name="setup_communications_calls_hint">အဝင်၊ အထွက်နှင့် လွတ်သွားသော ခေါ်ဆိုမှုမှတ်တမ်းများကို တွဲချိတ်ထားသော မိဘထံ ပေးပို့ရန် ခွင့်ပြုပါ။</string>
     <string name="setup_communications_sms">SMS စာတိုများ</string>
-    <string name="setup_communications_sms_hint">လက်ခံရရှိပြီး ပေးပို့ထားသော SMS စာသားအပြည့်အစုံကို တွဲချိတ်ထားသော မိဘထံ ပေးပို့ရန် ခွင့်ပြုပါ။</string>
+    <string name="setup_communications_sms_hint">လက်ခံရရှိပြီး ပေးပို့ထားသော SMS စာသားအပြည့်အစုံကို တွဲချိတ်ထားသော မိဘထံ ပေးပို့ရန်နှင့် အဝင် SMS များတွင် မိဘ သတ်မှတ်ထားသော စကားလုံးများ ပါမပါ စစ်ဆေးရန် ခွင့်ပြုပါ။</string>
     <string name="setup_communications_contacts">အဆက်အသွယ်အမည်များ (ရွေးချယ်နိုင်သည်)</string>
     <string name="setup_communications_contacts_hint">ဖုန်းနံပါတ်နှင့် ကိုက်ညီသော အမည်များကို ခေါ်ဆိုမှုနှင့် SMS များတွင် ပြရန် ခွင့်ပြုပါ။</string>
     <string name="setup_communications_allow">ခွင့်ပြုချက် တောင်းမည်</string>

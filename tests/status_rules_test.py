@@ -152,6 +152,73 @@ class StatusRules(unittest.TestCase):
             if "mode" in data:
                 self.assertEqual(403, put("parent", mode="invalid"))
 
+    def test_step36b(self):
+        def commit(uid, path, data, transforms=()):
+            write = {"update": {"name": path, "fields": fields(data)}}
+            if transforms:
+                write["updateTransforms"] = [
+                    {"fieldPath": name, "setToServerValue": "REQUEST_TIME"} for name in transforms]
+            return self.request(uid, "POST", ROOT + ":commit", {"writes": [write]})
+
+        path = self.family + "/installedApps/com.example.game"
+        self.assertEqual(200, commit("child", path, {"label": "Game"}, ["updatedAt"]))
+        self.assertEqual(200, self.request("parent", "GET", path))
+        self.assertEqual(403, self.request("outsider", "GET", path))
+        self.assertEqual(403, commit("parent", path, {"label": "Game"}, ["updatedAt"]))
+        self.assertEqual(403, commit("child", path, {"label": "Game", "extra": True}, ["updatedAt"]))
+        self.assertEqual(403, commit("child", self.family + "/installedApps/plain",
+                                     {"label": "X"}, ["updatedAt"]))
+        self.assertEqual(403, self.request("parent", "DELETE", path))
+        self.assertEqual(200, self.request("child", "DELETE", path))
+
+        path = self.family + "/pendingApps/com.example.game"
+        self.assertEqual(403, commit("parent", path, {"label": "Game"}, ["installedAt"]))
+        self.assertEqual(200, commit("child", path, {"label": "Game"}, ["installedAt"]))
+        self.assertEqual(403, commit("child", path, {"label": "Other"}, ["installedAt"]))
+        self.assertEqual(200, self.request("parent", "GET", path))
+        self.assertEqual(200, self.request("parent", "DELETE", path))
+
+        path = self.family + "/settings/autoBlockNewApps"
+        self.assertEqual(200, self.request("parent", "PATCH", path, {"fields": fields({"enabled": True})}))
+        self.assertEqual(200, self.request("child", "GET", path))
+        self.assertEqual(403, self.request("child", "PATCH", path, {"fields": fields({"enabled": False})}))
+        self.assertEqual(403, self.request("parent", "PATCH", path,
+                                           {"fields": fields({"enabled": True, "extra": True})}))
+
+        path = self.family + "/smsAlerts/a1"
+        data = {"address": "09123", "keyword": "otp", "snippet": "code 123"}
+        self.assertEqual(200, commit("child", path, data, ["timestamp"]))
+        self.assertEqual(200, self.request("parent", "GET", path))
+        self.assertEqual(403, self.request("child", "GET", path))
+        self.assertEqual(403, commit("child", path, data, ["timestamp"]))
+        self.assertEqual(403, commit("child", self.family + "/smsAlerts/a2",
+                                     dict(data, snippet="x" * 161), ["timestamp"]))
+
+        path = self.family + "/drivingAlerts/d1"
+        data = {"speedMps": 9, "lat": 16, "lng": 96}
+        self.assertEqual(200, commit("child", path, data, ["timestamp"]))
+        self.assertEqual(403, commit("child", self.family + "/drivingAlerts/d2",
+                                     dict(data, speedMps=7), ["timestamp"]))
+        self.assertEqual(200, self.request("parent", "GET", path))
+        self.assertEqual(403, self.request("child", "GET", path))
+
+        self.assertEqual(200, commit("child", self.family + "/locations/l1",
+                                     {"lat": 16, "lng": 96}, ["timestamp"]))
+        self.assertEqual(200, commit("child", self.family + "/locations/l2",
+                                     {"lat": 16, "lng": 96, "speedMps": 12}, ["timestamp"]))
+        self.assertEqual(403, commit("child", self.family + "/locations/l3",
+                                     {"lat": 16, "lng": 96, "speedMps": 101}, ["timestamp"]))
+
+        data = {"date": "2026-12-04", "appPackage": "com.example.game", "minutesUsed": 5}
+        self.assertEqual(200, commit("child", self.family + "/usageReports/r1", data))
+        self.assertEqual(200, commit("child", self.family + "/usageReports/r2", dict(data, mobileBytes=12345)))
+        self.assertEqual(403, commit("child", self.family + "/usageReports/r3", dict(data, mobileBytes=-1)))
+
+        self.assertEqual(200, self.write(
+            permissions=dict(self.data["permissions"], callScreening=True, smsReceive=False)))
+        self.assertEqual(403, self.write(
+            permissions=dict(self.data["permissions"], callScreening=1)))
+
     def test_validation(self):
         self.assertEqual(200, self.write(batteryPercent=100))
         for invalid in [dict(batteryPercent=-1), dict(batteryPercent=101), dict(extra=True),

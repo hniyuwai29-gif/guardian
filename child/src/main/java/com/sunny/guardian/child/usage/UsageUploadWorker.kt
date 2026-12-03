@@ -89,9 +89,18 @@ class UsageUploadWorker(
                     report.appPackage
                 )
 
+                // Write a map so an unmeasured mobileBytes stays absent
+                // (a POJO null would be stored and fail rule validation).
+                val data = mutableMapOf<String, Any>(
+                    "date" to report.date,
+                    "appPackage" to report.appPackage,
+                    "minutesUsed" to report.minutesUsed
+                )
+                report.mobileBytes?.let { data["mobileBytes"] = it }
+
                 collection
                     .document(documentId)
-                    .set(report)
+                    .set(data)
                     .await()
             }
 

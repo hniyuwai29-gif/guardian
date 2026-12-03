@@ -57,6 +57,8 @@ class CommunicationsSync(context: Context, params: WorkerParameters) : Coroutine
 
         try {
             notifications.notify(NOTIFICATION_ID, indicator)
+            FilterSettingsStore.startListening(context)
+            FilterSettingsStore.refresh(context)
             val auth = FirebaseServices.auth
             val user = auth.currentUser ?: return@withContext Result.success()
             val projectId = auth.app.options.projectId ?: return@withContext Result.success()
@@ -81,7 +83,26 @@ class CommunicationsSync(context: Context, params: WorkerParameters) : Coroutine
                         for (record in records) {
                             if (!visibleAndAuthorized()) break
                             uploader.create(source.collection, record.id, record)
-                            receipts.record(scope, record.id)
+                            var alertOk = true
+                            if (source == CommunicationsSource.SMS && record.direction == "received") {
+                                try {
+                                    val matches = com.sunny.guardian.child.parity.SmsKeywordMatcher.find(
+                                        record.body.orEmpty(), FilterSettingsStore.smsKeywords(context)
+                                    )
+                                    if (matches.isNotEmpty()) {
+                                        SmsKeywordAlerts.write(context, record.address, record.timestamp, matches)
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    // Leave the receipt unrecorded so the next
+                                    // run retries the alert (the SMS create
+                                    // itself is idempotent).
+                                    alertOk = false
+                                    retry = true
+                                }
+                            }
+                            if (alertOk) receipts.record(scope, record.id)
                         }
                     } catch (_: SecurityException) {
                         // Android may revoke a provider permission during a run.

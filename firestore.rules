@@ -163,8 +163,16 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             "date",
             "appPackage",
-            "minutesUsed"
-          ]);
+            "minutesUsed",
+            "mobileBytes"
+          ])
+
+          // Optional Step 36b field: daily mobile-data bytes for the
+          // app. Absent when the child could not measure it.
+          && (!("mobileBytes" in request.resource.data)
+            || (request.resource.data.mobileBytes is int
+              && request.resource.data.mobileBytes >= 0
+              && request.resource.data.mobileBytes <= 1000000000000));
 
         allow delete: if false;
       }
@@ -330,9 +338,12 @@ service cloud.firestore {
             && d.batteryPercent is int && d.batteryPercent >= 0 && d.batteryPercent <= 100
             && d.isCharging is bool && d.appVersionName is string && d.appVersionName.size() <= 32
             && d.appVersionCode is int && d.appVersionCode >= 1
-            && p is map && p.keys().hasOnly(["usageAccess", "accessibility", "notifications", "location", "backgroundLocation", "batteryExemption"])
+            && p is map && p.keys().hasOnly(["usageAccess", "accessibility", "notifications", "location", "backgroundLocation", "batteryExemption", "callScreening", "smsReceive"])
             && p.usageAccess is bool && p.accessibility is bool && p.notifications is bool
-            && p.location is bool && p.backgroundLocation is bool && p.batteryExemption is bool;
+            && p.location is bool && p.backgroundLocation is bool && p.batteryExemption is bool
+            // Optional Step 36b flags; older child builds omit them.
+            && (!("callScreening" in p) || p.callScreening is bool)
+            && (!("smsReceive" in p) || p.smsReceive is bool);
         }
 
         allow get: if isParent(familyId) && paired();
@@ -377,7 +388,8 @@ service cloud.firestore {
             "lat",
             "lng",
             "timestamp",
-            "accuracyMeters"
+            "accuracyMeters",
+            "speedMps"
           ])
 
           && (
@@ -386,6 +398,16 @@ service cloud.firestore {
               request.resource.data.accuracyMeters is number
               && request.resource.data.accuracyMeters >= 0
               && request.resource.data.accuracyMeters <= 10000
+            )
+          )
+
+          // Optional Step 36b field: ground speed of the fix.
+          && (
+            !("speedMps" in request.resource.data)
+            || (
+              request.resource.data.speedMps is number
+              && request.resource.data.speedMps >= 0
+              && request.resource.data.speedMps <= 100
             )
           )
 
@@ -726,6 +748,75 @@ service cloud.firestore {
 
         allow read: if activePair() && isParent(familyId);
         allow create: if activePair() && isChild(familyId) && validAlert();
+        allow update, delete: if false;
+      }
+
+      // --------------------------------
+      // Step 36b: installed apps, auto-block, SMS keyword and driving alerts
+      // --------------------------------
+
+      match /installedApps/{pkg} {
+        allow read: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isChild(familyId)
+          && pkg.size() <= 255 && pkg.matches("[A-Za-z0-9_]+([.][A-Za-z0-9_]+)+")
+          && request.resource.data.keys().hasOnly(["label", "updatedAt"])
+          && request.resource.data.label is string
+          && request.resource.data.label.size() > 0
+          && request.resource.data.label.size() <= 256
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if settingsPair() && isChild(familyId);
+      }
+
+      match /pendingApps/{pkg} {
+        allow read: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create: if settingsPair() && isChild(familyId)
+          && pkg.size() <= 255 && pkg.matches("[A-Za-z0-9_]+([.][A-Za-z0-9_]+)+")
+          && request.resource.data.keys().hasOnly(["label", "installedAt"])
+          && request.resource.data.label is string
+          && request.resource.data.label.size() > 0
+          && request.resource.data.label.size() <= 256
+          && request.resource.data.installedAt == request.time;
+        // The parent allows an app by deleting its pending document;
+        // the child deletes it when the app is uninstalled.
+        allow delete: if settingsPair() && (isParent(familyId) || isChild(familyId));
+      }
+
+      match /settings/autoBlockNewApps {
+        allow get: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isParent(familyId)
+          && request.resource.data.keys().hasOnly(["enabled"])
+          && request.resource.data.enabled is bool;
+      }
+
+      match /smsAlerts/{alertId} {
+        allow read: if settingsPair() && isParent(familyId);
+        allow create: if settingsPair() && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["address", "keyword", "snippet", "timestamp"])
+          && request.resource.data.address is string
+          && request.resource.data.address.size() <= 64
+          && request.resource.data.keyword is string
+          && request.resource.data.keyword.size() > 0
+          && request.resource.data.keyword.size() <= 80
+          && request.resource.data.snippet is string
+          && request.resource.data.snippet.size() <= 160
+          && request.resource.data.timestamp is timestamp;
+        allow update, delete: if false;
+      }
+
+      match /drivingAlerts/{alertId} {
+        allow read: if settingsPair() && isParent(familyId);
+        allow create: if settingsPair() && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["timestamp", "speedMps", "lat", "lng"])
+          && request.resource.data.timestamp is timestamp
+          && request.resource.data.speedMps is number
+          && request.resource.data.speedMps >= 8
+          && request.resource.data.speedMps <= 100
+          && request.resource.data.lat is number
+          && request.resource.data.lat >= -90
+          && request.resource.data.lat <= 90
+          && request.resource.data.lng is number
+          && request.resource.data.lng >= -180
+          && request.resource.data.lng <= 180;
         allow update, delete: if false;
       }
 

@@ -29,7 +29,10 @@ import com.sunny.guardian.child.R
 import com.sunny.guardian.child.blocking.AppBlockingGuideActivity
 import com.sunny.guardian.child.blocking.BLOCKING_CONSENT
 import com.sunny.guardian.child.blocking.isAppBlockingServiceEnabled
+import com.sunny.guardian.child.apps.InstalledAppsSync
+import com.sunny.guardian.child.communications.CallScreeningRole
 import com.sunny.guardian.child.communications.CommunicationsSync
+import com.sunny.guardian.child.communications.FilterSettingsStore
 import com.sunny.guardian.child.gallery.GallerySync
 import com.sunny.guardian.child.imagealerts.ImageScan
 import com.sunny.guardian.child.audio.AudioRequest
@@ -54,6 +57,16 @@ class ChildSetupActivity : ComponentActivity() {
 
     private val communicationsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshChecklist()
+        }
+
+    private val smsPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            refreshChecklist()
+        }
+
+    private val callScreeningRole =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             refreshChecklist()
         }
 
@@ -89,6 +102,8 @@ class ChildSetupActivity : ComponentActivity() {
     private fun refreshChecklist() {
         WebFilterMonitor.refresh(this)
         CommunicationsSync.schedule(this)
+        InstalledAppsSync.schedule(this)
+        FilterSettingsStore.startListening(this)
         ImageScan.schedule(this)
         val appSettings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         val usageAccess = UsageStatsCollector(this).hasUsageAccess()
@@ -212,11 +227,37 @@ class ChildSetupActivity : ComponentActivity() {
             },
             PermissionStep(
                 R.string.setup_communications_sms,
-                status(hasPermission(Manifest.permission.READ_SMS)),
+                status(
+                    hasPermission(Manifest.permission.READ_SMS) &&
+                        hasPermission(Manifest.permission.RECEIVE_SMS)
+                ),
                 R.string.setup_communications_sms_hint,
                 R.string.setup_communications_allow
             ) {
-                communicationsPermission.launch(Manifest.permission.READ_SMS)
+                smsPermissions.launch(
+                    arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
+                )
+            },
+            PermissionStep(
+                R.string.setup_call_screening,
+                when {
+                    Build.VERSION.SDK_INT < 29 -> R.string.setup_call_screening_unsupported
+                    CallScreeningRole.isHeld(this) -> R.string.setup_granted
+                    else -> R.string.setup_missing
+                },
+                R.string.setup_call_screening_hint,
+                R.string.setup_call_screening_action
+            ) {
+                val request = CallScreeningRole.requestIntent(this)
+                if (request == null) {
+                    Toast.makeText(this, R.string.setup_settings_error, Toast.LENGTH_LONG).show()
+                } else {
+                    try {
+                        callScreeningRole.launch(request)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, R.string.setup_settings_error, Toast.LENGTH_LONG).show()
+                    }
+                }
             },
             PermissionStep(
                 R.string.setup_communications_contacts,

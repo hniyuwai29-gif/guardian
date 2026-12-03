@@ -131,6 +131,14 @@ private fun LocationDashboardScreen(
         mutableStateOf<SafeZone?>(null)
     }
 
+    var drivingAlerts by remember {
+        mutableStateOf<List<DrivingAlert>?>(null)
+    }
+
+    var drivingFailed by remember {
+        mutableStateOf(false)
+    }
+
     var loading by remember {
         mutableStateOf(true)
     }
@@ -159,6 +167,15 @@ private fun LocationDashboardScreen(
 
                 safeZone =
                     repository.getSafeZone(familyId)
+
+                try {
+                    drivingAlerts = repository.getDrivingAlerts(familyId)
+                    drivingFailed = false
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    drivingFailed = true
+                }
 
             } catch (exception: Exception) {
 
@@ -316,6 +333,12 @@ private fun LocationDashboardScreen(
                                 }"
                             )
 
+                            latestLocation!!.speedMps?.let { speed ->
+                                Text(
+                                    text = "အမြန်နှုန်း · ${(speed * 3.6).toInt()} km/h"
+                                )
+                            }
+
                             Spacer(
                                 modifier = Modifier.height(8.dp)
                             )
@@ -428,6 +451,50 @@ private fun LocationDashboardScreen(
             item {
 
                 Text(
+                    text = "ယာဉ်မောင်းနှင်မှု သတိပေးချက်များ",
+                    style = MaterialTheme.typography.titleLarge
+                )
+
+                Text(
+                    text = "အမြန်နှုန်း ၂၉ km/h ခန့်ထက် မြင့်မားစွာ ဆက်တိုက် ရွေ့လျားနေသည်ကို တွေ့ပါက သတိပေးချက် ပေါ်ပါမည် (မိနစ် ၃၀ လျှင် အများဆုံး တစ်ကြိမ်)။",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                when {
+                    drivingFailed -> Text(
+                        text = "ယာဉ်မောင်းနှင်မှု သတိပေးချက်များ ရယူ၍ မရပါ။",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    drivingAlerts == null -> Text("ရယူနေသည်…")
+                    drivingAlerts!!.isEmpty() -> Text("ယာဉ်မောင်းနှင်မှု သတိပေးချက် မရှိသေးပါ။")
+                }
+            }
+
+            itemsIndexed(drivingAlerts.orEmpty()) { _, alert ->
+
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+
+                        Text(
+                            text = "အမြန်နှုန်း · ${(alert.speedMps * 3.6).toInt()} km/h",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+
+                        Text(formatTimestamp(alert.timestamp))
+                        Text("လတ္တီကျု · ${alert.lat}")
+                        Text("လောင်ဂျီကျု · ${alert.lng}")
+                    }
+                }
+            }
+
+            item {
+
+                Text(
                     text = "မကြာသေးမီက တည်နေရာများ",
                     style = MaterialTheme.typography.titleLarge
                 )
@@ -478,6 +545,10 @@ private fun LocationDashboardScreen(
                                 point.timestamp?.toDate()
                             )
                         )
+
+                        point.speedMps?.let { speed ->
+                            Text("အမြန်နှုန်း · ${(speed * 3.6).toInt()} km/h")
+                        }
 
                         distanceFromPrevious?.let {
 

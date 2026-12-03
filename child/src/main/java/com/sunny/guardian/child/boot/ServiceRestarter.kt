@@ -10,6 +10,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sunny.guardian.child.alerts.AlertsService
+import com.sunny.guardian.child.apps.InstalledAppsSync
 import com.sunny.guardian.child.diagnostics.DeviceDiagnostics
 import com.sunny.guardian.child.location.LocationForegroundService
 import com.sunny.guardian.child.location.LocationPreferences
@@ -38,6 +39,7 @@ internal object ServiceRestarter {
         DeviceDiagnostics.record(app, "ဝန်ဆောင်မှုများ ပြန်စရန် ကြိုးစား — $reason")
         LockCommandService.startIfEligible(app)
         AlertsService.startIfEligible(app)
+        InstalledAppsSync.schedule(app)
         LocationForegroundService.startIfEligible(app)
         restartUsageIfWanted(app, allowExpeditedFallback)
     }

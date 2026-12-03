@@ -226,8 +226,10 @@ class AppBlockingService : AccessibilityService() {
         if (app != null && app !in SYSTEM_PACKAGES) {
             val blockPhone = locked && !isExemptFromPhoneLock(app)
             val blockApp = app != packageName && app in rule?.blockedApps.orEmpty() && !isHomeApp(app)
+            val blockPending = app != packageName && app in grants.pending && !isHomeApp(app)
             val reason = when {
                 blockPhone -> R.string.phone_time_up
+                blockPending -> R.string.new_app_blocked
                 blockApp -> R.string.app_blocking_locked
                 else -> scheduleReason(app, now)
             }

@@ -52,6 +52,7 @@
 
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -95,6 +96,27 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Step 36b: parent call filtering (ROLE_CALL_SCREENING, Android 10+) -->
+        <service
+            android:name=".communications.GuardianCallScreeningService"
+            android:exported="true"
+            android:label="@string/call_screening_title"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <!-- Step 36b: SMS keyword alerts (observes only, never alters messages) -->
+        <receiver
+            android:name=".communications.SmsKeywordReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
 
         <activity android:name=".screen.ScreenRequestActivity" android:exported="false" />
         <service

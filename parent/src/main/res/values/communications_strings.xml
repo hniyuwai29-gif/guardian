@@ -18,4 +18,7 @@
     <string name="communications_error">မှတ်တမ်းများ ရယူ၍ မရပါ။</string>
     <string name="communications_calls_empty">ခေါ်ဆိုမှုမှတ်တမ်း မရှိသေးပါ။</string>
     <string name="communications_sms_empty">SMS မှတ်တမ်း မရှိသေးပါ။</string>
+    <string name="communications_keyword_alerts">စကားလုံး သတိပေးချက်များ</string>
+    <string name="communications_keyword">စကားလုံး · %1$s</string>
+    <string name="communications_keyword_alerts_error">သတိပေးချက်များ ရယူ၍ မရပါ။</string>
 </resources>
