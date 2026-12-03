@@ -79,7 +79,11 @@ data class LocationPoint(
 
     @get:PropertyName("timestamp")
     @set:PropertyName("timestamp")
-    var timestamp: Timestamp? = null
+    var timestamp: Timestamp? = null,
+
+    @get:PropertyName("accuracyMeters")
+    @set:PropertyName("accuracyMeters")
+    var accuracyMeters: Double? = null
 )
 
 /**
