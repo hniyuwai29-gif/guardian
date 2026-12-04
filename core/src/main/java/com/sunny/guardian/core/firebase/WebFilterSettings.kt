@@ -4,10 +4,12 @@ import android.icu.text.IDNA
 import com.google.firebase.firestore.DocumentSnapshot
 import java.util.Locale
 
-data class WebFilterSettings(val blockedDomains: Set<String>, val enabled: Boolean) {
-    fun blocks(domain: String): Boolean =
-        generateSequence(domain) { name -> name.substringAfter('.', "").ifEmpty { null } }
-            .any { it in blockedDomains }
+data class WebFilterSettings(val blockedDomains: Set<String>, val enabled: Boolean,
+    val allowedDomains: Set<String> = emptySet(), val whitelist: Boolean = false) {
+    fun blocks(domain: String): Boolean {
+        if (!enabled) return false
+        return blockedByDomainList(domain, if (whitelist) allowedDomains else blockedDomains, whitelist)
+    }
 
     companion object {
         private val label = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -44,7 +46,14 @@ data class WebFilterSettings(val blockedDomains: Set<String>, val enabled: Boole
         fun from(snapshot: DocumentSnapshot) = WebFilterSettings(
             blockedDomains = (snapshot.get("blockedDomains") as? List<*>).orEmpty()
                 .mapNotNull { (it as? String)?.let(::normalizeDomain) }.toSet(),
-            enabled = snapshot.get("enabled") == true
+            enabled = when (snapshot.getString("mode")) {
+                "whitelist", "blacklist" -> true
+                null -> snapshot.get("enabled") == true
+                else -> false
+            },
+            allowedDomains = (snapshot.get("allowedDomains") as? List<*>).orEmpty()
+                .mapNotNull { (it as? String)?.let(::normalizeDomain) }.toSet(),
+            whitelist = snapshot.getString("mode") == "whitelist"
         )
     }
 }

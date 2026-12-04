@@ -119,7 +119,7 @@ internal fun WebFilterScreen(familyId: String) {
                 for ((value, label) in listOf("off" to "ကန့်သတ်မထားပါ", "blacklist" to "ပိတ်မည့်စာရင်း", "whitelist" to "ခွင့်ပြုမည့်စာရင်း")) {
                     androidx.compose.material3.FilterChip(mode == value, { save(selectedMode = value) }, { Text(label) }, enabled = !saving)
                 }
-                if (mode == "whitelist") Text("ခွင့်ပြုစာရင်းကို နောက်အပ်ဒိတ်တွင် ကလေးဖုန်းက အသုံးပြုမည်။")
+                if (mode == "whitelist") Text("ကလေးဖုန်းတွင် Guardian 1.11 နှင့်အထက် VPN ဖွင့်ထားလျှင် စာရင်းပါ ဒိုမိန်းများနှင့် ၎င်းတို့၏ ဒိုမိန်းခွဲများကိုသာ ခွင့်ပြုသည်။")
                 OutlinedTextField(
                     value = input,
                     onValueChange = {
