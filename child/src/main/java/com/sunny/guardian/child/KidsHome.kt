@@ -40,6 +40,7 @@ internal fun KidsHome(family: String, settings: () -> Unit) {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { ruleMessage = "စည်းမျဉ်းများ ဖတ်မရပါ" }
     }
     var protected by remember { mutableStateOf<Boolean?>(null) }
+    var muted by remember { mutableStateOf(false) }
     var usedApps by remember(family) { mutableStateOf(emptySet<String>()) }
     var used by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(family) {
@@ -55,6 +56,7 @@ internal fun KidsHome(family: String, settings: () -> Unit) {
             val access = UsageStatsCollector(context).hasUsageAccess()
             protected = access && isAppBlockingServiceEnabled(context) &&
                 context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            muted = com.sunny.guardian.child.notifications.DndController.isMuted(context)
             val measured = if (access) withContext(Dispatchers.IO) {
                 try { usage.millisecondsAt(ZonedDateTime.now()) }
                 catch (_: SecurityException) { null }
@@ -80,6 +82,14 @@ internal fun KidsHome(family: String, settings: () -> Unit) {
             }
         }
         val limit = rule?.dailyLimitMinutes ?: 0
+        if (muted) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🔕 အသိပေးချက်များ အသံပိတ်ထားသည်", style = MaterialTheme.typography.titleMedium)
+                    Text("မိဘက ဤဖုန်း၏ အသိပေးချက်များကို အသံပိတ်ထားပါသည်။ အသိပေးချက်များ ရောက်လာသော်လည်း အသံမမြည်ပါ။")
+                }
+            }
+        }
         val minutes = used
         Text(if (minutes != null && limit > 0) "ယနေ့ ကျန်ချိန် · ${(limit - minutes).coerceAtLeast(0)} မိနစ်"
             else minutes?.let { "ယနေ့ သုံးချိန် · $it မိနစ်" } ?: "ယနေ့ သုံးချိန် မရရှိသေးပါ",
