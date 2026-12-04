@@ -26,6 +26,8 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.locking.acknowledgeLiveSession
+import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.firebase.Recordings
 import com.sunny.guardian.core.firebase.ScreenSessions
 import com.sunny.guardian.core.media.MediaStorage
 import java.io.ByteArrayOutputStream
@@ -202,6 +204,10 @@ class ScreenCaptureService : Service() {
 
     private suspend fun stream(request: ScreenRequest) {
         var sequence = 0L
+        var savedFrames = 0L
+        var savedBytes = 0L
+        var lastSavedAt = 0L
+        val startedAt = System.currentTimeMillis()
         while (canShare(request)) {
             val bitmap = readFrame()
             if (bitmap != null) {
@@ -230,8 +236,53 @@ class ScreenCaptureService : Service() {
                 published = frame
                 pendingFrame = null
                 sequence++
+                val now = System.currentTimeMillis()
+                if (savedFrames < Recordings.SCREEN_MAX_FRAMES &&
+                    (savedFrames == 0L || now - lastSavedAt >= Recordings.SCREEN_FRAME_INTERVAL_MS)
+                ) {
+                    lastSavedAt = now
+                    savedBytes += bytes.size
+                    saveRecordingFrame(request, bytes, savedFrames, savedBytes, (now - startedAt) / 1000)
+                    savedFrames++
+                }
             }
             delay(750)
+        }
+    }
+
+    private suspend fun saveRecordingFrame(
+        request: ScreenRequest,
+        bytes: ByteArray,
+        index: Long,
+        totalBytes: Long,
+        durationSec: Long
+    ) {
+        try {
+            MediaStorage.upload(
+                Recordings.screenFrame(request.familyId, request.sessionId, index), bytes, "image/jpeg"
+            )
+            val indexDoc = Recordings.collection(request.familyId).document(Recordings.screenId(request.sessionId))
+            if (index == 0L) {
+                indexDoc.set(mapOf(
+                    "type" to "screen",
+                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                    "storagePath" to Recordings.screenPrefix(request.familyId, request.sessionId),
+                    "durationSec" to durationSec,
+                    "sizeBytes" to totalBytes,
+                    "sessionId" to request.sessionId,
+                    "frameCount" to 1L
+                )).await()
+            } else {
+                indexDoc.update(mapOf(
+                    "frameCount" to index + 1,
+                    "durationSec" to durationSec,
+                    "sizeBytes" to totalBytes
+                )).await()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.w("GuardianScreen", "Could not save a recording screenshot", error)
         }
     }
 
