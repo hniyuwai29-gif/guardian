@@ -18,7 +18,8 @@ private val labels = mapOf(
     "usageAccess" to "အသုံးပြုမှု", "accessibility" to "အသုံးပြုနိုင်မှု",
     "notifications" to "အသိပေးချက်", "location" to "တည်နေရာ",
     "backgroundLocation" to "နောက်ခံတည်နေရာ", "batteryExemption" to "ဘက်ထရီ ကင်းလွတ်ခွင့်",
-    "callScreening" to "ခေါ်ဆိုမှု စစ်ဆေးခွင့်", "smsReceive" to "SMS အဝင်စောင့်ကြည့်ခွင့်"
+    "callScreening" to "ခေါ်ဆိုမှု စစ်ဆေးခွင့်", "smsReceive" to "SMS အဝင်စောင့်ကြည့်ခွင့်",
+    "dndAccess" to "Do Not Disturb ခွင့်ပြုချက်"
 )
 
 @Composable
