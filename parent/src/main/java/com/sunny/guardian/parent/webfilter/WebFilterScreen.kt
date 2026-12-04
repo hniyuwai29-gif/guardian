@@ -1,6 +1,7 @@
 package com.sunny.guardian.parent.webfilter
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -28,9 +29,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.google.firebase.firestore.Query
+import com.sunny.guardian.core.firebase.DomainHistory
 import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.WebFilterSettings
 import com.sunny.guardian.parent.R
+import java.text.DateFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -153,8 +157,62 @@ internal fun WebFilterScreen(familyId: String) {
                     }
                 }
             }
-            item { Text("ဝဘ် အသုံးပြုမှတ်တမ်း", style = MaterialTheme.typography.titleMedium)
-                Text("ပိတ်ဆို့မှု မှတ်တမ်းများ မရရှိသေးပါ") }
+            item {
+                Text("ဝဘ် အသုံးပြုမှတ်တမ်း", style = MaterialTheme.typography.titleMedium)
+                DomainHistoryList(familyId)
+            }
         }
     }
 }
+
+@Composable
+private fun DomainHistoryList(familyId: String) {
+    var entries by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf(false) }
+
+    DisposableEffect(familyId) {
+        val registration = DomainHistory.collection(familyId)
+            .orderBy("timestamp", Query.Direction.DESCENDING)
+            .limit(50)
+            .addSnapshotListener { snapshots, failure ->
+                loading = false
+                error = failure != null
+                if (snapshots != null) {
+                    entries = snapshots.documents.mapNotNull { document ->
+                        val domain = document.getString("domain") ?: return@mapNotNull null
+                        HistoryEntry(
+                            id = document.id,
+                            domain = domain,
+                            blocked = document.getBoolean("blocked") == true,
+                            time = document.getTimestamp("timestamp")?.toDate()?.time
+                        )
+                    }
+                }
+            }
+        onDispose { registration.remove() }
+    }
+
+    when {
+        loading -> Text("မှတ်တမ်းများ ရယူနေပါသည်…")
+        error -> Text("မှတ်တမ်းများ ဖတ်မရပါ။", color = MaterialTheme.colorScheme.error)
+        entries.isEmpty() -> Text("ဝဘ်အသုံးပြုမှတ်တမ်း မရှိသေးပါ။")
+        else -> entries.forEach { entry ->
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(entry.domain)
+                    entry.time?.let {
+                        Text(DateFormat.getDateTimeInstance().format(java.util.Date(it)),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    if (entry.blocked) "⛔ ပိတ်ဆို့ထားသည်" else "✅ ခွင့်ပြုထားသည်",
+                    color = if (entry.blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+private data class HistoryEntry(val id: String, val domain: String, val blocked: Boolean, val time: Long?)
