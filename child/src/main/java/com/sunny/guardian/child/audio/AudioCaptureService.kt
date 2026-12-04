@@ -138,27 +138,26 @@ class AudioCaptureService : Service() {
                     chunks.close()
                 }
             }
+            var sequence = 0L
+            val recording = File(cacheDir, "recording-${request.sessionId}.pcm")
             try {
-                var sequence = 0L
-                val recording = File(cacheDir, "recording-${request.sessionId}.pcm")
-                try {
-                    for (bytes in chunks) {
-                        withTimeout(5_000) {
-                            MediaStorage.upload(
-                                AudioSessions.chunk(request.familyId, request.sessionId, sequence),
-                                bytes,
-                                "application/octet-stream"
-                            )
-                            session.update(mapOf("sessionId" to request.sessionId, "latest" to sequence)).await()
-                        }
-                        appendRecording(recording, bytes)
-                        sequence++
+                for (bytes in chunks) {
+                    withTimeout(5_000) {
+                        MediaStorage.upload(
+                            AudioSessions.chunk(request.familyId, request.sessionId, sequence),
+                            bytes,
+                            "application/octet-stream"
+                        )
+                        session.update(mapOf("sessionId" to request.sessionId, "latest" to sequence)).await()
                     }
-                } finally {
-                    capture.cancel()
-                    if (sequence > 0) saveRecording(request, recording)
-                    recording.delete()
+                    appendRecording(recording, bytes)
+                    sequence++
                 }
+            } finally {
+                capture.cancel()
+                if (sequence > 0) saveRecording(request, recording)
+                recording.delete()
+            }
         } finally {
             listener.remove()
             stopForeground(STOP_FOREGROUND_REMOVE)
