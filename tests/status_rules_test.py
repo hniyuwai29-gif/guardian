@@ -219,6 +219,20 @@ class StatusRules(unittest.TestCase):
         self.assertEqual(403, self.write(
             permissions=dict(self.data["permissions"], callScreening=1)))
 
+    def test_daily_blocked_attempts(self):
+        doc = self.family + "/blockedAttemptDays/2026-12-04"
+        def put(uid, n, **extra):
+            return self.request(uid, "PATCH", doc, {"fields": fields(dict(count=n, **extra))})
+        self.assertEqual(403, put("parent", 1))
+        self.assertEqual(403, put("child", 2))
+        self.assertEqual(200, put("child", 1))
+        self.assertEqual(403, put("child", 2, package="example"))
+        self.assertEqual(403, put("child", 4))
+        self.assertEqual(200, put("child", 2))
+        self.assertEqual(200, self.request("parent", "GET", doc))
+        self.assertEqual(403, self.request("outsider", "GET", doc))
+        self.assertEqual(403, self.request("child", "DELETE", doc))
+
     def test_validation(self):
         self.assertEqual(200, self.write(batteryPercent=100))
         for invalid in [dict(batteryPercent=-1), dict(batteryPercent=101), dict(extra=True),

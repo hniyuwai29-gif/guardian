@@ -112,10 +112,11 @@ internal fun ParentHome(family: String, lifecycle: Lifecycle, imageIntent: Int, 
                         Section(tabs[tab].first) {
                             if (tab == 2) {
                                 ChildStatusCard(family)
+                                Entry(Page.Week.label, Page.Week.icon) { page = Page.Week }
                                 Entry("မိသားစု QR ကုဒ်", Icons.Default.QrCode, pair)
                             } else {
                                 for (item in listOf(Page.Update, Page.Web, Page.Week)) Entry(item.label, item.icon) { page = item }
-                                Text("Guardian Parent 1.10.0")
+                                Text("Guardian Parent 1.11.0")
                             }
                             Text("မိသားစု · " + family.take(12))
                         }

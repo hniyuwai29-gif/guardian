@@ -164,8 +164,9 @@ class AppBlockingService : AccessibilityService() {
         if (app == packageName && lockScreen != null &&
             event.className?.startsWith("$packageName.") != true
         ) return
+        val entered = foregroundPackage != app
         foregroundPackage = app
-        enforceRule()
+        enforceRule(entered)
     }
 
     private fun refreshPolicy() {
@@ -213,7 +214,7 @@ class AppBlockingService : AccessibilityService() {
         )
     }
 
-    private fun enforceRule() {
+    private fun enforceRule(entered: Boolean = false) {
         val now = ZonedDateTime.now()
         val locked = isPhoneLocked(now)
         val justLocked = locked && !phoneLocked
@@ -234,6 +235,7 @@ class AppBlockingService : AccessibilityService() {
                 else -> scheduleReason(app, now)
             }
             if (reason != null) {
+                if (entered) countBlockedEntry(now.toLocalDate())
                 showLockScreen(reason)
                 goHome()
                 return
@@ -245,6 +247,20 @@ class AppBlockingService : AccessibilityService() {
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
             showLockScreen(R.string.phone_time_up)
+        }
+    }
+
+    private fun countBlockedEntry(day: LocalDate) {
+        val family = familyId ?: return
+        try {
+            val ref = com.sunny.guardian.core.firebase.FirebaseServices.firestore.collection("families")
+                .document(family).collection("blockedAttemptDays").document(day.toString())
+            ref.set(mapOf("count" to com.google.firebase.firestore.FieldValue.increment(1L)),
+                com.google.firebase.firestore.SetOptions.merge()).addOnFailureListener {
+                DeviceDiagnostics.record(this, "ပိတ်ဆို့မှု အရေအတွက် သိမ်း၍ မရပါ")
+            }
+        } catch (_: IllegalStateException) {
+            DeviceDiagnostics.record(this, "ပိတ်ဆို့မှု အရေအတွက် သိမ်း၍ မရပါ")
         }
     }
 
