@@ -46,6 +46,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
+    // CameraControl.enableTorch returns a Guava ListenableFuture; the class
+    // must be on the compile classpath to call it.
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
     implementation(libs.androidx.lifecycle.service)
 
     implementation(platform(libs.androidx.compose.bom))
