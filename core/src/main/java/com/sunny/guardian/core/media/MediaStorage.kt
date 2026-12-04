@@ -156,11 +156,13 @@ object MediaStorage {
         }
     }
 
-    suspend fun deleteScreenFrames(paths: List<String>) {
+    suspend fun delete(paths: List<String>) {
         if (paths.isEmpty()) return
         ensureMembership(familyId(paths.first()))
         bucket.delete(paths)
     }
+
+    suspend fun deleteScreenFrames(paths: List<String>) = delete(paths)
 
     private fun familyId(path: String): String = path.split('/', limit = 3)[1]
 }

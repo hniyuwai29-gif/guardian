@@ -90,6 +90,7 @@ class WebFilterVpnService : VpnService() {
                 stopSelf()
             } else {
                 tunnel = descriptor
+                DomainHistoryRecorder.start(this)
                 reader = thread(name = "Guardian DNS tunnel") { readQueries(descriptor) }
             }
         } catch (error: Exception) {
@@ -116,17 +117,21 @@ class WebFilterVpnService : VpnService() {
                 val settings = WebFilterMonitor.settings ?: continue
                 if (!settings.enabled) continue
                 if (settings.blocks(packet.domain)) {
+                    DomainHistoryRecorder.record(packet.domain, true)
                     writeReply(descriptor, packet, packet.errorResponse(3))
                     continue
                 }
                 upstream.execute {
                     val latest = WebFilterMonitor.settings
                     if (latest?.enabled != true) return@execute
-                    val payload = if (latest.blocks(packet.domain)) packet.errorResponse(3)
+                    val blocked = latest.blocks(packet.domain)
+                    val payload = if (blocked) packet.errorResponse(3)
                         else forward(packet.query) ?: packet.errorResponse(2)
 
                     val current = WebFilterMonitor.settings
                     if (current?.enabled == true) {
+                        val finalBlocked = blocked || current.blocks(packet.domain)
+                        DomainHistoryRecorder.record(packet.domain, finalBlocked)
                         writeReply(descriptor, packet, if (current.blocks(packet.domain)) packet.errorResponse(3) else payload)
                     }
                 }
@@ -199,6 +204,7 @@ class WebFilterVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        DomainHistoryRecorder.stop()
         reader?.interrupt()
         upstream.shutdownNow()
         runCatching { tunnel?.close() }

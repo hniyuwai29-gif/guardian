@@ -130,7 +130,8 @@ class HeartbeatWorker(private val app: Context, params: WorkerParameters) : Coro
                 "backgroundLocation" to (location && (Build.VERSION.SDK_INT < 29 || grants[ACCESS_BACKGROUND_LOCATION] == true)),
                 "batteryExemption" to batteryExempt(app),
                 "callScreening" to com.sunny.guardian.child.communications.CallScreeningRole.isHeld(app),
-                "smsReceive" to (grants[RECEIVE_SMS] == true)
+                "smsReceive" to (grants[RECEIVE_SMS] == true),
+                "dndAccess" to com.sunny.guardian.child.notifications.DndController.accessGranted(app)
             )
         )
     }

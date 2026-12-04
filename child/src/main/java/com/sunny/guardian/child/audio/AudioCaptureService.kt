@@ -19,6 +19,7 @@ import com.sunny.guardian.child.R
 import com.sunny.guardian.child.locking.acknowledgeLiveSession
 import com.sunny.guardian.core.firebase.AudioSessions
 import com.sunny.guardian.core.firebase.FirebaseServices
+import com.sunny.guardian.core.firebase.Recordings
 import com.sunny.guardian.core.media.MediaStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -134,8 +138,9 @@ class AudioCaptureService : Service() {
                     chunks.close()
                 }
             }
+            var sequence = 0L
+            val recording = File(cacheDir, "recording-${request.sessionId}.pcm")
             try {
-                var sequence = 0L
                 for (bytes in chunks) {
                     withTimeout(5_000) {
                         MediaStorage.upload(
@@ -145,10 +150,13 @@ class AudioCaptureService : Service() {
                         )
                         session.update(mapOf("sessionId" to request.sessionId, "latest" to sequence)).await()
                     }
+                    appendRecording(recording, bytes)
                     sequence++
                 }
             } finally {
                 capture.cancel()
+                if (sequence > 0) saveRecording(request, recording)
+                recording.delete()
             }
         } finally {
             listener.remove()
@@ -202,6 +210,60 @@ class AudioCaptureService : Service() {
                 active.value = false
             }
         }
+    }
+
+    private fun appendRecording(file: File, bytes: ByteArray) {
+        try {
+            if (file.length() + bytes.size > Recordings.AUDIO_MAX_PCM_BYTES) return
+            FileOutputStream(file, true).use { it.write(bytes) }
+        } catch (error: Exception) {
+            android.util.Log.w(TAG, "Could not append to the session recording", error)
+        }
+    }
+
+    private suspend fun saveRecording(request: AudioRequest, pcm: File) {
+        withContext(NonCancellable) {
+            try {
+                val pcmBytes = withContext(Dispatchers.IO) { pcm.readBytes() }
+                if (pcmBytes.size < AudioSessions.CHUNK_BYTES) return@withContext
+                val wav = wavBytes(pcmBytes)
+                withTimeoutOrNull(30_000) {
+                    MediaStorage.upload(
+                        Recordings.audioPath(request.familyId, request.sessionId), wav, "audio/wav"
+                    )
+                    Recordings.collection(request.familyId).document(Recordings.audioId(request.sessionId))
+                        .set(mapOf(
+                            "type" to "audio",
+                            "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                            "storagePath" to Recordings.audioPath(request.familyId, request.sessionId),
+                            "durationSec" to (pcmBytes.size / (AudioSessions.SAMPLE_RATE * 2)).toLong(),
+                            "sizeBytes" to wav.size.toLong(),
+                            "sessionId" to request.sessionId
+                        )).await()
+                }
+            } catch (error: Exception) {
+                android.util.Log.w(TAG, "Could not save the session recording", error)
+            }
+        }
+    }
+
+    private fun wavBytes(pcm: ByteArray): ByteArray {
+        val rate = AudioSessions.SAMPLE_RATE
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII))
+        header.putInt(36 + pcm.size)
+        header.put("WAVE".toByteArray(Charsets.US_ASCII))
+        header.put("fmt ".toByteArray(Charsets.US_ASCII))
+        header.putInt(16)
+        header.putShort(1)
+        header.putShort(1)
+        header.putInt(rate)
+        header.putInt(rate * 2)
+        header.putShort(2)
+        header.putShort(16)
+        header.put("data".toByteArray(Charsets.US_ASCII))
+        header.putInt(pcm.size)
+        return header.array() + pcm
     }
 
     private fun notificationVisible(): Boolean = getSystemService(NotificationManager::class.java)

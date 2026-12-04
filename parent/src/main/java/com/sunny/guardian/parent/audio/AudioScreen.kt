@@ -124,14 +124,12 @@ internal fun AudioScreen(familyId: String, lifecycle: Lifecycle) {
         ) {
             Text(stringResource(if (running || existingSession != null) R.string.audio_stop else R.string.audio_request))
         }
-        Text("အသံဖမ်း မှတ်တမ်းများ", style = MaterialTheme.typography.titleMedium)
-        Text("သိမ်းထားသော အသံမှတ်တမ်း မရှိပါ")
     }
 }
 
 private class AudioScreenSession(var job: Job? = null)
 
-private data class LiveState(val phase: String, val latest: Long)
+internal data class LiveState(val phase: String, val latest: Long)
 
 private suspend fun listen(familyId: String, onCommand: (String) -> Unit, onPlaying: () -> Unit) {
     val sessionId = UUID.randomUUID().toString().replace("-", "")
@@ -159,10 +157,10 @@ private suspend fun listen(familyId: String, onCommand: (String) -> Unit, onPlay
     }
 }
 
-private suspend fun closeSession(familyId: String, sessionId: String): String =
+internal suspend fun closeSession(familyId: String, sessionId: String): String =
     sendSessionCommand(familyId, "audio_stop", mapOf("sessionId" to sessionId))
 
-private suspend fun playSession(familyId: String, sessionId: String, onPlaying: () -> Unit) = coroutineScope {
+internal suspend fun playSession(familyId: String, sessionId: String, onPlaying: () -> Unit) = coroutineScope {
     val latest = MutableStateFlow<Long?>(null)
     val monitor = launch {
         sessionUpdates(familyId, sessionId).takeWhile { it.phase != "ended" }.collect {

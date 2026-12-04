@@ -37,16 +37,18 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class ScreenSession(val id: String, val live: Boolean, val latest: Long)
+internal data class ScreenSessionState(val id: String, val live: Boolean, val latest: Long)
+
+internal data class ScreenSessionUiState(
+    val session: ScreenSessionState?,
+    val serverReady: Boolean,
+    val error: Boolean
+)
 
 @Composable
-internal fun ScreenView(familyId: String) {
-    val scope = rememberCoroutineScope()
-    var session by remember { mutableStateOf<ScreenSession?>(null) }
+internal fun rememberScreenSession(familyId: String): ScreenSessionUiState {
+    var session by remember { mutableStateOf<ScreenSessionState?>(null) }
     var serverReady by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var commandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
-    val commandStatus = sessionCommandStatus(familyId, commandId)
     var error by remember { mutableStateOf(false) }
 
     DisposableEffect(familyId) {
@@ -56,6 +58,7 @@ internal fun ScreenView(familyId: String) {
                     error = true
                     serverReady = false
                 } else {
+                    error = false
                     serverReady = !snapshot.metadata.isFromCache
                     if (serverReady) {
                         val id = snapshot.getString("sessionId")
@@ -63,7 +66,7 @@ internal fun ScreenView(familyId: String) {
                         session = if (id != null && ScreenSessions.sessionIdPattern.matches(id) &&
                             phase in listOf("requested", "live")
                         ) {
-                            ScreenSession(id, phase == "live", snapshot.getLong("latest") ?: -1)
+                            ScreenSessionState(id, phase == "live", snapshot.getLong("latest") ?: -1)
                         } else {
                             null
                         }
@@ -72,7 +75,16 @@ internal fun ScreenView(familyId: String) {
             }
         onDispose { registration.remove() }
     }
+    return ScreenSessionUiState(session, serverReady, error)
+}
 
+@Composable
+internal fun LiveScreenFrame(
+    familyId: String,
+    session: ScreenSessionState?,
+    serverReady: Boolean,
+    modifier: Modifier = Modifier
+) {
     val liveId = session?.takeIf { it.live && serverReady }?.id
     var image by remember(liveId) { mutableStateOf<ImageBitmap?>(null) }
     var frameError by remember(liveId) { mutableStateOf(false) }
@@ -94,6 +106,24 @@ internal fun ScreenView(familyId: String) {
             }
         }
     }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (frameError) Text(stringResource(R.string.screen_frame_error))
+        image?.let {
+            Image(it, stringResource(R.string.screen_frame), Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+}
+
+@Composable
+internal fun ScreenView(familyId: String) {
+    val scope = rememberCoroutineScope()
+    val uiState = rememberScreenSession(familyId)
+    val session = uiState.session
+    val serverReady = uiState.serverReady
+    var busy by remember { mutableStateOf(false) }
+    var commandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
+    val commandStatus = sessionCommandStatus(familyId, commandId)
+    var sendError by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().padding(16.dp),
@@ -101,11 +131,10 @@ internal fun ScreenView(familyId: String) {
     ) {
         val current = session
         Text(stringResource(when {
-            error -> R.string.screen_error
+            uiState.error || sendError -> R.string.screen_error
             !serverReady -> R.string.screen_connecting
             current == null -> R.string.screen_idle
             !current.live -> R.string.screen_pending
-            frameError -> R.string.screen_frame_error
             else -> R.string.screen_live
         }))
         if (commandId != null) Text(stringResource(commandStatus))
@@ -114,7 +143,7 @@ internal fun ScreenView(familyId: String) {
                 (current != null || commandId == null || commandStatus != R.string.session_command_pending),
             onClick = {
                 busy = true
-                error = false
+                sendError = false
                 val id = current?.id ?: UUID.randomUUID().toString().replace("-", "")
                 val type = if (current == null) "screen_start" else "screen_stop"
                 scope.launch {
@@ -123,7 +152,7 @@ internal fun ScreenView(familyId: String) {
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (_: Exception) {
-                        error = true
+                        sendError = true
                     } finally {
                         busy = false
                     }
@@ -132,8 +161,6 @@ internal fun ScreenView(familyId: String) {
         ) {
             Text(stringResource(if (current == null) R.string.screen_start else R.string.screen_stop))
         }
-        image?.let {
-            Image(it, stringResource(R.string.screen_frame), Modifier.fillMaxWidth().weight(1f))
-        }
+        LiveScreenFrame(familyId, session, serverReady, Modifier.weight(1f))
     }
 }

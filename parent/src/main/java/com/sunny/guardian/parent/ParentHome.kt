@@ -29,7 +29,10 @@ import com.sunny.guardian.parent.communications.CommunicationsScreen
 import com.sunny.guardian.parent.gallery.GalleryScreen
 import com.sunny.guardian.parent.imagealerts.ImageAlertsScreen
 import com.sunny.guardian.parent.location.LocationHome
+import com.sunny.guardian.parent.notifications.DndToggle
 import com.sunny.guardian.parent.notifications.NotificationsScreen
+import com.sunny.guardian.parent.recordings.RecordingsScreen
+import com.sunny.guardian.parent.screen.ScreenAudioScreen
 import com.sunny.guardian.parent.screen.ScreenView
 import com.sunny.guardian.parent.social.SocialAlertsScreen
 import com.sunny.guardian.parent.sos.*
@@ -44,7 +47,9 @@ internal val guardianColors = lightColorScheme(primary = Color(0xff2e5bff), back
 
 private enum class Page(val label: String, val icon: ImageVector) {
     Camera("ကင်မရာ", Icons.Default.PhotoCamera), Screen("မျက်နှာပြင်", Icons.Default.ScreenShare),
-    Audio("အသံ", Icons.Default.Headphones), Notices("အသိပေးချက်များ", Icons.Default.Notifications),
+    Audio("အသံ", Icons.Default.Headphones), Combined("မျက်နှာပြင် + အသံ", Icons.Default.Monitor),
+    Recordings("မှတ်တမ်းများ", Icons.Default.FolderSpecial),
+    Notices("အသိပေးချက်များ", Icons.Default.Notifications),
     Alerts("သတိပေးချက်များ", Icons.Default.Warning), Sos("SOS မှတ်တမ်း", Icons.Default.HealthAndSafety),
     Social("ဆိုရှယ် သတိပေးချက်များ", Icons.Default.Forum), Images("ပုံသတိပေးချက်များ", Icons.Default.ImageSearch),
     Calls("ဆက်သွယ်မှုများ", Icons.Default.Phone), Gallery("ပုံများ", Icons.Default.Collections),
@@ -84,9 +89,12 @@ internal fun ParentHome(family: String, lifecycle: Lifecycle, imageIntent: Int, 
                     when (dest) {
                         Page.Camera -> CameraScreen(family)
                         Page.Screen -> {
+                            TextButton(onClick = { page = Page.Combined }) { Text("မျက်နှာပြင်နှင့် အသံ တွဲကြည့်ရန်") }
                             TextButton(onClick = { page = Page.Audio }) { Text("အသံ နားထောင်ရန်") }
                             ScreenView(family)
                         }
+                        Page.Combined -> ScreenAudioScreen(family, lifecycle)
+                        Page.Recordings -> RecordingsScreen(family)
                         Page.Audio -> AudioScreen(family, lifecycle)
                         Page.Notices -> NotificationsScreen(family)
                         Page.Alerts -> AlertsScreen(family)
@@ -116,7 +124,7 @@ internal fun ParentHome(family: String, lifecycle: Lifecycle, imageIntent: Int, 
                                 Entry("မိသားစု QR ကုဒ်", Icons.Default.QrCode, pair)
                             } else {
                                 for (item in listOf(Page.Update, Page.Web, Page.Week)) Entry(item.label, item.icon) { page = item }
-                                Text("Guardian Parent 1.11.0")
+                                Text("Guardian Parent 1.12.0")
                             }
                             Text("မိသားစု · " + family.take(12))
                         }
@@ -154,6 +162,7 @@ private fun DeviceCards(family: String, minutes: Int?, loading: Boolean, open: (
                 }
             }
         }
+        Entry(Page.Combined.label, Page.Combined.icon) { open(Page.Combined) }
     }
     Section("စက် သတိပေးချက်များ", missing) {
         listOf(Page.Notices, Page.Alerts, Page.Sos, Page.Social, Page.Images, Page.Calls, Page.Gallery).forEach {
@@ -171,6 +180,8 @@ private fun DeviceCards(family: String, minutes: Int?, loading: Boolean, open: (
         Entry("အမြဲ ခွင့်ပြုထားသော အက်ပ်များ", Icons.Default.CheckCircle) {
             context.startActivity(Intent(context, BlockedAppsActivity::class.java).putExtra("editor", "allowed"))
         }
+        Entry(Page.Recordings.label, Page.Recordings.icon) { open(Page.Recordings) }
+        DndToggle(family)
         Entry("အက်ပ် စီမံခန့်ခွဲမှု", Icons.Default.Apps, apps)
         Entry("ထည့်သွင်းထားသော အက်ပ်များ", Icons.Default.List, apps)
         AutoBlockToggle(family)

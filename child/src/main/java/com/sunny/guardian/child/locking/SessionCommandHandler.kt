@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Transaction
 import com.sunny.guardian.child.audio.AudioRequest
+import com.sunny.guardian.child.camera.CameraLiveRequest
 import com.sunny.guardian.child.camera.CameraRequest
 import com.sunny.guardian.child.screen.ScreenRequest
 import com.sunny.guardian.core.firebase.FirebaseServices
@@ -41,6 +42,7 @@ internal class SessionCommandHandler(
         val record = when (type) {
             "audio_start" -> family.collection("audioSessions").document("current")
             "screen_start" -> family.collection("screenSessions").document("current")
+            "camera_live_start" -> family.collection("cameraSessions").document("current")
             "camera_snapshot" -> family.collection("cameraRequests").document(command.id)
             else -> return
         }
@@ -71,6 +73,12 @@ internal class SessionCommandHandler(
                 data["sessionId"] = requireNotNull(sessionId)
                 data["phase"] = "requested"
                 data["latest"] = -1
+                if (type == "camera_live_start") {
+                    data["facing"] = payload["facing"] as String
+                    data["frameTier"] = payload["frameTier"] as String
+                    data["torchRequested"] = false
+                    data["torchState"] = "off"
+                }
             }
             transaction.set(record, data)
             true
@@ -113,6 +121,7 @@ internal class SessionCommandHandler(
                             when (type) {
                                 "audio_start" -> AudioRequest(familyId, requireNotNull(sessionId)).notifyChild(context)
                                 "screen_start" -> ScreenRequest(familyId, requireNotNull(sessionId)).notifyChild(context)
+                                "camera_live_start" -> CameraLiveRequest(familyId, requireNotNull(sessionId)).notifyChild(context)
                                 else -> CameraRequest(familyId, command.id).notifyChild(context)
                             }
                         }

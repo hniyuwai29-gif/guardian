@@ -84,7 +84,8 @@ service cloud.firestore {
       // --------------------------------
 
       function isSessionCommand(type) {
-        return type in ["audio_start", "audio_stop", "camera_snapshot", "screen_start", "screen_stop"];
+        return type in ["audio_start", "audio_stop", "camera_snapshot", "screen_start", "screen_stop",
+          "camera_live_start", "camera_live_stop", "camera_torch", "dnd_set"];
       }
 
       function validCommandPayload(command) {
@@ -93,11 +94,28 @@ service cloud.firestore {
             && command.payload is map
             && command.payload.keys().hasOnly(["facing"])
             && command.payload.facing in ["front", "back"])
-          || (command.type in ["audio_start", "audio_stop", "screen_start", "screen_stop"]
+          || (command.type in ["audio_start", "audio_stop", "screen_start", "screen_stop", "camera_live_stop"]
             && command.payload is map
             && command.payload.keys().hasOnly(["sessionId"])
             && command.payload.sessionId is string
-            && command.payload.sessionId.matches("[a-f0-9]{32}"));
+            && command.payload.sessionId.matches("[a-f0-9]{32}"))
+          || (command.type == "camera_live_start"
+            && command.payload is map
+            && command.payload.keys().hasOnly(["sessionId", "facing", "frameTier"])
+            && command.payload.sessionId is string
+            && command.payload.sessionId.matches("[a-f0-9]{32}")
+            && command.payload.facing in ["front", "back"]
+            && command.payload.frameTier in ["low", "medium", "high"])
+          || (command.type == "camera_torch"
+            && command.payload is map
+            && command.payload.keys().hasOnly(["sessionId", "torch"])
+            && command.payload.sessionId is string
+            && command.payload.sessionId.matches("[a-f0-9]{32}")
+            && command.payload.torch in ["on", "off"])
+          || (command.type == "dnd_set"
+            && command.payload is map
+            && command.payload.keys().hasOnly(["muted"])
+            && command.payload.muted in ["on", "off"]);
       }
 
       match /commands/{commandId} {
@@ -338,12 +356,14 @@ service cloud.firestore {
             && d.batteryPercent is int && d.batteryPercent >= 0 && d.batteryPercent <= 100
             && d.isCharging is bool && d.appVersionName is string && d.appVersionName.size() <= 32
             && d.appVersionCode is int && d.appVersionCode >= 1
-            && p is map && p.keys().hasOnly(["usageAccess", "accessibility", "notifications", "location", "backgroundLocation", "batteryExemption", "callScreening", "smsReceive"])
+            && p is map && p.keys().hasOnly(["usageAccess", "accessibility", "notifications", "location", "backgroundLocation", "batteryExemption", "callScreening", "smsReceive", "dndAccess"])
             && p.usageAccess is bool && p.accessibility is bool && p.notifications is bool
             && p.location is bool && p.backgroundLocation is bool && p.batteryExemption is bool
             // Optional Step 36b flags; older child builds omit them.
             && (!("callScreening" in p) || p.callScreening is bool)
-            && (!("smsReceive" in p) || p.smsReceive is bool);
+            && (!("smsReceive" in p) || p.smsReceive is bool)
+            // Optional Step 37b flag; older child builds omit it.
+            && (!("dndAccess" in p) || p.dndAccess is bool);
         }
 
         allow get: if isParent(familyId) && paired();
@@ -649,6 +669,65 @@ service cloud.firestore {
           && request.resource.data.takenAt is timestamp;
       }
 
+      // --------------------------------
+      // Step 37b: live camera sessions with torch control
+      // --------------------------------
+
+      match /cameraSessions/current {
+        function cameraLivePair() {
+          return familyData(familyId).get("active", true) == true
+            && familyData(familyId).childDeviceId != "";
+        }
+
+        function cameraLiveCommand(id) {
+          return get(/databases/$(database)/documents/families/$(familyId)/commands/$(id)).data;
+        }
+
+        function validCameraLiveCreation() {
+          let session = request.resource.data;
+          let command = cameraLiveCommand(session.commandId);
+          return session.keys().hasOnly(["sessionId", "commandId", "childUid", "phase", "latest",
+              "expiresAt", "facing", "frameTier", "torchRequested", "torchState"])
+            && session.childUid == request.auth.uid
+            && session.phase == "requested" && session.latest == -1
+            && session.sessionId == command.payload.sessionId
+            && session.facing == command.payload.facing
+            && session.frameTier == command.payload.frameTier
+            && session.torchRequested == false && session.torchState == "off"
+            && command.type == "camera_live_start" && command.status == "pending"
+            && session.expiresAt == command.createdAt + duration.value(2, "m")
+            && request.time < session.expiresAt;
+        }
+
+        allow get: if cameraLivePair() && (isParent(familyId) || isChild(familyId));
+        allow create: if cameraLivePair() && isChild(familyId) && validCameraLiveCreation();
+        allow update: if cameraLivePair() && isChild(familyId)
+          && (
+            (resource.data.phase == "ended" && validCameraLiveCreation()
+              && (!resource.data.keys().hasAny(["commandId"])
+                || cameraLiveCommand(resource.data.commandId).status == "done"))
+            || (resource.data.childUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["phase", "latest", "torchRequested", "torchState"])
+              && request.resource.data.torchRequested is bool
+              && request.resource.data.torchState in ["on", "off", "unavailable"]
+              && (
+                (resource.data.phase == "requested"
+                  && request.resource.data.latest == resource.data.latest
+                  && (request.resource.data.phase == "ended"
+                    || request.resource.data.phase == "requested"
+                    || (request.resource.data.phase == "live" && request.time < resource.data.expiresAt)))
+                || (resource.data.phase == "live"
+                  && ((request.resource.data.phase == "live"
+                      && request.resource.data.latest is int
+                      && (request.resource.data.latest == resource.data.latest
+                        || request.resource.data.latest == resource.data.latest + 1))
+                    || (request.resource.data.phase == "ended"
+                      && request.resource.data.latest == resource.data.latest)))
+              ))
+          );
+      }
+
       match /{communicationsCollection}/{entryId} {
         function activeCommunicationsPair() {
           return communicationsCollection in ["calls", "sms"]
@@ -832,6 +911,68 @@ service cloud.firestore {
           && request.resource.data.lng >= -180
           && request.resource.data.lng <= 180;
         allow update, delete: if false;
+      }
+
+      // --------------------------------
+      // Step 37b: recordings, domain history, Do Not Disturb state
+      // --------------------------------
+
+      match /recordings/{recordingId} {
+        function validRecording(d) {
+          return d.keys().hasOnly(["type", "createdAt", "storagePath", "durationSec", "sizeBytes", "sessionId", "frameCount"])
+            && d.type in ["audio", "screen"]
+            && d.createdAt == request.time
+            && d.sessionId is string && d.sessionId.matches("[a-f0-9]{32}")
+            && d.durationSec is int && d.durationSec >= 0 && d.durationSec <= 86400
+            && d.sizeBytes is int && d.sizeBytes >= 0 && d.sizeBytes <= 200000000
+            && d.storagePath is string
+            && ((d.type == "audio"
+                && d.storagePath == "families/" + familyId + "/recordings/audio/" + d.sessionId + ".wav"
+                && !("frameCount" in d))
+              || (d.type == "screen"
+                && d.storagePath == "families/" + familyId + "/recordings/screen/" + d.sessionId
+                && d.frameCount is int && d.frameCount >= 1 && d.frameCount <= 1000));
+        }
+        allow read: if settingsPair() && isParent(familyId);
+        allow create: if settingsPair() && isChild(familyId) && validRecording(request.resource.data);
+        allow update: if settingsPair() && isChild(familyId) && resource.data.type == "screen"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["frameCount", "durationSec", "sizeBytes"])
+          && request.resource.data.frameCount == resource.data.frameCount + 1
+          && request.resource.data.durationSec is int
+          && request.resource.data.durationSec >= resource.data.durationSec
+          && request.resource.data.durationSec <= 86400
+          && request.resource.data.sizeBytes is int
+          && request.resource.data.sizeBytes >= resource.data.sizeBytes
+          && request.resource.data.sizeBytes <= 200000000;
+        allow delete: if settingsPair() && isParent(familyId);
+      }
+
+      match /domainHistory/{entryId} {
+        function validHistoryDomain(domain) {
+          let label = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?";
+          return domain is string && domain.size() >= 1 && domain.size() <= 253
+            && domain.matches(label + "([.]" + label + ")*");
+        }
+        // The child reads its own history only to find entries older than seven days.
+        allow read: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create: if settingsPair() && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["domain", "blocked", "timestamp"])
+          && validHistoryDomain(request.resource.data.domain)
+          && request.resource.data.blocked is bool
+          && request.resource.data.timestamp == request.time;
+        // The child may only remove its own entries older than seven days.
+        allow delete: if settingsPair() && (isParent(familyId)
+          || (isChild(familyId) && resource.data.timestamp < request.time - duration.value(7, "d")));
+        allow update: if false;
+      }
+
+      match /settings/dnd {
+        allow get: if settingsPair() && (isParent(familyId) || isChild(familyId));
+        allow create, update: if settingsPair() && isChild(familyId)
+          && request.resource.data.keys().hasOnly(["muted", "accessGranted", "updatedAt"])
+          && request.resource.data.muted is bool
+          && request.resource.data.accessGranted is bool
+          && request.resource.data.updatedAt == request.time;
       }
 
       // Other collections remain closed

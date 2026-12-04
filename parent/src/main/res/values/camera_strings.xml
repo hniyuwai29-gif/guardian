@@ -14,4 +14,21 @@
     <string name="camera_history">ဓာတ်ပုံ မှတ်တမ်း</string>
     <string name="camera_retry">ပြန်စမ်းမည်</string>
     <string name="camera_more">နောက်ထပ် ကြည့်မည်</string>
+    <string name="camera_snapshot_title">ဓာတ်ပုံတစ်ပုံ တောင်းရန်</string>
+    <string name="camera_live_title">ကင်မရာ တိုက်ရိုက်ကြည့်ရန်</string>
+    <string name="camera_live_idle">ကင်မရာ တိုက်ရိုက်မျှဝေခြင်း မရှိသေးပါ။</string>
+    <string name="camera_live_waiting">ကလေး၏ ခွင့်ပြုချက်ကို စောင့်နေပါသည်…</string>
+    <string name="camera_live_active">ကင်မရာ တိုက်ရိုက်မျှဝေနေပါသည်။</string>
+    <string name="camera_live_error">ကင်မရာ တိုက်ရိုက်မျှဝေမှု စတင်၍ မရပါ။</string>
+    <string name="camera_live_start">တိုက်ရိုက်ကြည့်ရန် တောင်းဆိုမည်</string>
+    <string name="camera_live_stop">တိုက်ရိုက်မျှဝေမှု ရပ်မည်</string>
+    <string name="camera_live_frame">ကင်မရာ တိုက်ရိုက်ပုံ</string>
+    <string name="camera_tier_low">နှေး</string>
+    <string name="camera_tier_medium">ပုံမှန်</string>
+    <string name="camera_tier_high">မြန်</string>
+    <string name="camera_torch_on">🔦 ဖလက်ရှ်မီး ဖွင့်မည်</string>
+    <string name="camera_torch_off">ဖလက်ရှ်မီး ပိတ်မည်</string>
+    <string name="camera_torch_state_on">ဖလက်ရှ်မီး ဖွင့်ထားသည်</string>
+    <string name="camera_torch_state_off">ဖလက်ရှ်မီး ပိတ်ထားသည်</string>
+    <string name="camera_torch_unavailable">ဤကင်မရာတွင် ဖလက်ရှ်မီး မရနိုင်ပါ</string>
 </resources>

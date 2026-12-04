@@ -89,6 +89,10 @@ class SetupCheckActivity : ComponentActivity() {
             add(Check("ထုတ်လုပ်သူ၏ နောက်ခံ ခွင့်ပြုချက် — ${OemGuidance.manufacturerLabel()}", null,
                 OemGuidance.steps(),
                 OemGuidance.autostartIntent(this@SetupCheckActivity)))
+            add(Check("Do Not Disturb ခွင့်ပြုချက်",
+                com.sunny.guardian.child.notifications.DndController.accessGranted(this@SetupCheckActivity),
+                "မိဘက အသိပေးချက်များ အသံပိတ်နိုင်ရန် ဤခွင့်ပြုချက်ကို ပေးပါ။ ခွင့်ပြုထားပါက မိဘသည် ဖုန်းကို အသံတိတ်မုဒ်သို့ ပြောင်းနိုင်သည်။",
+                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
             permissions(this@SetupCheckActivity).forEach { (name, granted) ->
                 val label = packageManager.getPermissionInfo(name, 0).loadLabel(packageManager)
                 add(Check(label.toString(), granted,

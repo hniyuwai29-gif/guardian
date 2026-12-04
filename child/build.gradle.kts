@@ -19,8 +19,8 @@ android {
         applicationId = "com.sunny.guardian.child"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.11.0"
+        versionCode = 13
+        versionName = "1.12.0"
     }
 
     compileOptions {
@@ -46,6 +46,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
+    // CameraControl.enableTorch returns a Guava ListenableFuture; the class
+    // must be on the compile classpath to call it.
+    implementation("com.google.guava:guava:32.1.2-android")
     implementation(libs.androidx.lifecycle.service)
 
     implementation(platform(libs.androidx.compose.bom))

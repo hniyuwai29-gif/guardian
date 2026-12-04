@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,7 +35,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.sunny.guardian.core.firebase.CameraLiveSessions
 import com.sunny.guardian.core.firebase.CameraSnapshots
 import com.sunny.guardian.parent.commands.sendSessionCommand
 import com.sunny.guardian.parent.commands.sessionCommandStatus
@@ -43,12 +46,23 @@ import com.sunny.guardian.parent.R
 import com.sunny.guardian.core.media.MediaStorage
 import java.io.ByteArrayInputStream
 import java.text.DateFormat
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val HISTORY_PAGE_SIZE = 20
+
+private data class LiveCameraState(
+    val sessionId: String,
+    val live: Boolean,
+    val latest: Long,
+    val facing: String,
+    val frameTier: String,
+    val torchRequested: Boolean,
+    val torchState: String
+)
 
 @Composable
 internal fun CameraScreen(familyId: String) {
@@ -91,10 +105,7 @@ internal fun CameraScreen(familyId: String) {
 
     val commandStatus = sessionCommandStatus(familyId, pending)
 
-    var backCamera by rememberSaveable { mutableStateOf(false) }
-
     fun request(facing: String) {
-        backCamera = facing == "back"
         sending = true
         requestStatus = 0
         scope.launch {
@@ -115,6 +126,10 @@ internal fun CameraScreen(familyId: String) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            LiveCameraSection(familyId, signedIn)
+        }
+        item {
+            Text(stringResource(R.string.camera_snapshot_title), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val enabled = signedIn && !sending &&
                     (pending == null || commandStatus != R.string.session_command_pending)
@@ -124,10 +139,6 @@ internal fun CameraScreen(familyId: String) {
                 Button(onClick = { request("back") }, enabled = enabled, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.camera_back))
                 }
-            }
-            if (backCamera) {
-                androidx.compose.material3.FilterChip(false, {}, { Text("ဖလက်ရှ်မီး") }, enabled = false)
-                Text("ဖလက်ရှ်မီးကို နောက်အပ်ဒိတ်တွင် အသုံးပြုနိုင်မည်။")
             }
             if (sending) CircularProgressIndicator()
             if (requestStatus != 0) Text(stringResource(requestStatus))
@@ -161,6 +172,161 @@ internal fun CameraScreen(familyId: String) {
                     Text(stringResource(R.string.camera_more))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LiveCameraSection(familyId: String, signedIn: Boolean) {
+    val scope = rememberCoroutineScope()
+    var live by remember { mutableStateOf<LiveCameraState?>(null) }
+    var serverReady by remember { mutableStateOf(false) }
+    var facing by rememberSaveable { mutableStateOf("back") }
+    var tier by rememberSaveable { mutableStateOf("medium") }
+    var busy by remember { mutableStateOf(false) }
+    var liveCommandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
+    var torchCommandId by rememberSaveable(familyId) { mutableStateOf<String?>(null) }
+    val liveCommandStatus = sessionCommandStatus(familyId, liveCommandId)
+    val torchCommandStatus = sessionCommandStatus(familyId, torchCommandId)
+    var sendError by remember { mutableStateOf(false) }
+
+    DisposableEffect(signedIn, familyId) {
+        val registration = if (signedIn) {
+            CameraLiveSessions.current(familyId)
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                    if (error != null || snapshot == null) {
+                        serverReady = false
+                        return@addSnapshotListener
+                    }
+                    serverReady = !snapshot.metadata.isFromCache
+                    if (!serverReady) return@addSnapshotListener
+                    val id = snapshot.getString("sessionId")
+                    val phase = snapshot.getString("phase")
+                    live = if (id != null && CameraLiveSessions.sessionIdPattern.matches(id) &&
+                        phase in listOf("requested", "live")
+                    ) {
+                        LiveCameraState(
+                            sessionId = id,
+                            live = phase == "live",
+                            latest = snapshot.getLong("latest") ?: -1,
+                            facing = snapshot.getString("facing") ?: "back",
+                            frameTier = snapshot.getString("frameTier") ?: "medium",
+                            torchRequested = snapshot.getBoolean("torchRequested") == true,
+                            torchState = snapshot.getString("torchState") ?: "off"
+                        )
+                    } else {
+                        null
+                    }
+                }
+        } else null
+        onDispose { registration?.remove() }
+    }
+
+    val current = live
+    val liveId = current?.takeIf { it.live && serverReady }?.sessionId
+    var frame by remember(liveId) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(liveId, current?.latest) {
+        val sequence = current?.latest ?: -1
+        if (liveId == null || sequence < 0) return@LaunchedEffect
+        try {
+            val bytes = MediaStorage.getBytes(
+                CameraLiveSessions.frame(familyId, liveId, sequence), CameraLiveSessions.MAX_FRAME_BYTES
+            )
+            frame = withContext(Dispatchers.Default) { decodeSnapshot(bytes) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep the previous frame; the next sequence retries.
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.camera_live_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(when {
+            sendError -> R.string.camera_live_error
+            !signedIn || !serverReady -> R.string.screen_connecting
+            current == null -> R.string.camera_live_idle
+            !current.live -> R.string.camera_live_waiting
+            else -> R.string.camera_live_active
+        }))
+        if (liveCommandId != null) Text(stringResource(liveCommandStatus))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(facing == "front", { facing = "front" }, { Text(stringResource(R.string.camera_front)) }, enabled = current == null)
+            FilterChip(facing == "back", { facing = "back" }, { Text(stringResource(R.string.camera_back)) }, enabled = current == null)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(tier == "low", { tier = "low" }, { Text(stringResource(R.string.camera_tier_low)) }, enabled = current == null)
+            FilterChip(tier == "medium", { tier = "medium" }, { Text(stringResource(R.string.camera_tier_medium)) }, enabled = current == null)
+            FilterChip(tier == "high", { tier = "high" }, { Text(stringResource(R.string.camera_tier_high)) }, enabled = current == null)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = signedIn && !busy && (serverReady || current != null),
+                onClick = {
+                    busy = true
+                    sendError = false
+                    scope.launch {
+                        try {
+                            liveCommandId = if (current == null) {
+                                sendSessionCommand(familyId, "camera_live_start", mapOf(
+                                    "sessionId" to UUID.randomUUID().toString().replace("-", ""),
+                                    "facing" to facing,
+                                    "frameTier" to tier
+                                ))
+                            } else {
+                                sendSessionCommand(familyId, "camera_live_stop", mapOf("sessionId" to current.sessionId))
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            sendError = true
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(if (current == null) R.string.camera_live_start else R.string.camera_live_stop))
+            }
+            val torchOn = current?.torchState == "on" || current?.torchRequested == true
+            Button(
+                enabled = current?.live == true && current.facing == "back" && !busy,
+                onClick = {
+                    val sessionId = current?.sessionId ?: return@Button
+                    busy = true
+                    scope.launch {
+                        try {
+                            torchCommandId = sendSessionCommand(familyId, "camera_torch", mapOf(
+                                "sessionId" to sessionId,
+                                "torch" to if (torchOn) "off" else "on"
+                            ))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            sendError = true
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(if (torchOn) R.string.camera_torch_off else R.string.camera_torch_on))
+            }
+        }
+        if (current != null && current.facing == "back") {
+            Text(stringResource(when (current.torchState) {
+                "on" -> R.string.camera_torch_state_on
+                "unavailable" -> R.string.camera_torch_unavailable
+                else -> R.string.camera_torch_state_off
+            }))
+            if (torchCommandId != null) Text(stringResource(torchCommandStatus))
+        }
+        frame?.let {
+            Image(
+                it.asImageBitmap(),
+                contentDescription = stringResource(R.string.camera_live_frame),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+            )
         }
     }
 }

@@ -18,8 +18,10 @@ import com.google.firebase.firestore.QuerySnapshot
 import com.sunny.guardian.child.FamilyPreferences
 import com.sunny.guardian.child.R
 import com.sunny.guardian.child.blocking.AppBlockingService
+import com.sunny.guardian.child.notifications.DndController
 import com.sunny.guardian.child.polish.TransparencyActivity
 import com.sunny.guardian.core.firebase.AudioSessions
+import com.sunny.guardian.core.firebase.CameraLiveSessions
 import com.sunny.guardian.core.firebase.FirebaseServices
 import com.sunny.guardian.core.firebase.ScreenSessions
 import kotlinx.coroutines.CancellationException
@@ -88,6 +90,11 @@ class LockCommandService : Service() {
         lockJobs.clear()
         listeningFamily = familyId
         listenerJob = scope.launch {
+            try {
+                DndController.syncState(this@LockCommandService, familyId)
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not sync Do Not Disturb state", error)
+            }
             while (isActive && eligibleFamily(this@LockCommandService) == familyId) {
                 try {
                     listenForCommands(familyId)
@@ -125,8 +132,11 @@ class LockCommandService : Service() {
             for (command in snapshot.documents.sortedBy { it.getTimestamp("createdAt") }) {
                 if (observed.add(command.id)) DeviceDiagnostics.record(this, "အမိန့် လက်ခံရရှိ")
                 when (command.getString("type")) {
-                    "audio_start", "screen_start", "camera_snapshot" -> sessionCommands.request(family, command)
-                    "audio_stop", "screen_stop" -> stopSession(familyId, command)
+                    "audio_start", "screen_start", "camera_snapshot", "camera_live_start" ->
+                        sessionCommands.request(family, command)
+                    "audio_stop", "screen_stop", "camera_live_stop" -> stopSession(familyId, command)
+                    "camera_torch" -> handleTorch(familyId, command)
+                    "dnd_set" -> handleDnd(familyId, command)
                     "lock_now", "unlock_now" -> {
                         if (lockJobs[command.id]?.isActive == true) continue
                         val unlock = command.getString("type") == "unlock_now"
@@ -163,8 +173,11 @@ class LockCommandService : Service() {
 
     private suspend fun stopSession(familyId: String, command: DocumentSnapshot) {
         val sessionId = (command.get("payload") as? Map<*, *>)?.get("sessionId") as? String ?: return
-        val session = if (command.getString("type") == "audio_stop") AudioSessions.current(familyId)
-            else ScreenSessions.current(familyId)
+        val session = when (command.getString("type")) {
+            "audio_stop" -> AudioSessions.current(familyId)
+            "camera_live_stop" -> CameraLiveSessions.current(familyId)
+            else -> ScreenSessions.current(familyId)
+        }
         val ack = FirebaseServices.firestore.collection("families").document(familyId)
             .collection("commandResults").document(command.id)
 
@@ -184,6 +197,50 @@ class LockCommandService : Service() {
             true
         }.await()
         if (completed) DeviceDiagnostics.record(this, "ရပ်ဆိုင်းရန် အမိန့် ပြီးဆုံး")
+    }
+
+    private suspend fun handleTorch(familyId: String, command: DocumentSnapshot) {
+        val payload = command.get("payload") as? Map<*, *> ?: return
+        val sessionId = payload["sessionId"] as? String ?: return
+        val on = (payload["torch"] as? String) == "on"
+        val family = FirebaseServices.firestore.collection("families").document(familyId)
+        val session = CameraLiveSessions.current(familyId)
+        val applied = FirebaseServices.firestore.runTransaction { transaction ->
+            if (transaction.get(command.reference).getString("status") != "pending") {
+                return@runTransaction false
+            }
+            val current = transaction.get(session)
+            val active = current.getString("sessionId") == sessionId &&
+                current.getString("phase") in listOf("requested", "live")
+            if (active) transaction.update(session, "torchRequested", on)
+            transaction.acknowledge(family, command.reference, if (active) "done" else "failed")
+            active
+        }.await()
+        if (applied) DeviceDiagnostics.record(this, "ဖလက်ရှ်မီး အမိန့် ပြီးဆုံး")
+    }
+
+    private suspend fun handleDnd(familyId: String, command: DocumentSnapshot) {
+        val payload = command.get("payload") as? Map<*, *> ?: return
+        val muted = (payload["muted"] as? String) == "on"
+        val family = FirebaseServices.firestore.collection("families").document(familyId)
+        val pending = FirebaseServices.firestore.runTransaction { transaction ->
+            transaction.get(command.reference).getString("status") == "pending"
+        }.await()
+        if (!pending) return
+        val applied = DndController.apply(this, muted)
+        try {
+            DndController.syncState(this, familyId)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not sync Do Not Disturb state", error)
+        }
+        FirebaseServices.firestore.runTransaction { transaction ->
+            if (transaction.get(command.reference).getString("status") != "pending") {
+                return@runTransaction false
+            }
+            transaction.acknowledge(family, command.reference, if (applied) "done" else "failed")
+            true
+        }.await()
+        DeviceDiagnostics.record(this, if (applied) "အသံပိတ် အမိန့် ပြီးဆုံး" else "အသံပိတ် အမိန့် မဆောင်ရွက်နိုင်ပါ")
     }
 
     override fun onDestroy() {

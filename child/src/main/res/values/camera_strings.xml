@@ -11,4 +11,11 @@
     <string name="camera_failed">ဓာတ်ပုံ ရိုက်၍ သို့မဟုတ် ပေးပို့၍ မရပါ။</string>
     <string name="camera_finished">ဓာတ်ပုံ ပေးပို့ပြီးပါပြီ။</string>
     <string name="camera_permissions">ကင်မရာ အသုံးပြုရန် ကင်မရာနှင့် အသိပေးချက် ခွင့်ပြုချက်များကို စစ်ဆေးပါ။</string>
+    <string name="camera_live_request">မိဘက ကင်မရာ တိုက်ရိုက်ကြည့်ရန် တောင်းထားသည်</string>
+    <string name="camera_live_request_hint">ကင်မရာ တိုက်ရိုက်မျှဝေမည်၊ မမျှဝေမည်ကို ရွေးရန် နှိပ်ပါ။</string>
+    <string name="camera_live_approval_hint">မိဘက ဤဖုန်း၏ ကင်မရာကို တိုက်ရိုက်ကြည့်ရန် တောင်းဆိုထားပါသည်။ ခွင့်ပြုပါက ကင်မရာ ဖွင့်ထားကြောင်း အသိပေးချက် ပြသပါမည်။</string>
+    <string name="camera_live_approve">ကင်မရာ တိုက်ရိုက်မျှဝေမည်</string>
+    <string name="camera_live_active">ကင်မရာ တိုက်ရိုက်မျှဝေနေသည်</string>
+    <string name="camera_live_active_hint">တွဲချိတ်ထားသော မိဘထံ ကင်မရာပုံများ တိုက်ရိုက် မျှဝေနေပါသည်။</string>
+    <string name="camera_live_starting">ကင်မရာ ဖွင့်ရန် ပြင်ဆင်နေပါသည်။</string>
 </resources>
